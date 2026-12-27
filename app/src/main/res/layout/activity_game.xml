@@ -3,138 +3,159 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.gravejack.game.view.NightView
-        android:id="@+id/night"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+    <com.gravejack.game.view.NightView android:id="@+id/night" android:layout_width="match_parent" android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/content"
-        android:clipToPadding="false"
-        android:clipChildren="false"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:baselineAligned="false"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="horizontal">
 
-        <include layout="@layout/head" />
+        <!-- Relics, or the lesson, with the deck below -->
+        <LinearLayout android:layout_width="@dimen/side" android:layout_height="match_parent" android:orientation="vertical">
 
-        <com.gravejack.game.view.StageView
-            android:id="@+id/stage"
-            android:layout_marginStart="-12dp"
-            android:layout_marginEnd="-12dp"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginBottom="6dp"
-            android:layout_weight="1">
+            <com.gravejack.game.view.LiveTextView android:id="@+id/title" style="@style/Number" android:includeFontPadding="false" android:textSize="27sp" />
 
-            <com.gravejack.game.view.CharmView android:id="@+id/pocket0" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <com.gravejack.game.view.LiveTextView android:id="@+id/subtitle" style="@style/Label" android:layout_marginBottom="6dp" android:includeFontPadding="false" android:maxLines="1" />
 
-            <com.gravejack.game.view.CharmView android:id="@+id/pocket1" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        </com.gravejack.game.view.StageView>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginBottom="6dp" android:layout_weight="1">
 
-        <ProgressBar
-            android:id="@+id/progress"
-            style="@android:style/Widget.Material.ProgressBar.Horizontal"
-            android:layout_width="match_parent"
-            android:layout_height="14dp"
-            android:layout_marginBottom="8dp"
-            android:importantForAccessibility="no"
-            android:maxHeight="14dp"
-            android:minHeight="14dp"
-            android:progressDrawable="@drawable/progress" />
+                <GridLayout android:id="@+id/charms" android:layout_width="match_parent" android:layout_height="wrap_content" android:columnCount="3" />
 
-        <LinearLayout
-            android:id="@+id/coach"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/panel"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="12dp"
-            android:visibility="gone">
+                <LinearLayout
+                    android:id="@+id/coach"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/panel"
+                    android:orientation="vertical"
+                    android:padding="9dp"
+                    android:visibility="gone">
 
-            <com.gravejack.game.view.LiveTextView
-                android:id="@+id/coachText"
-                style="@style/Label"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="@color/text"
-                android:textSize="20sp" />
+                    <com.gravejack.game.view.LiveTextView
+                        android:id="@+id/coachText"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
+                        android:accessibilityLiveRegion="polite"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/text"
+                        android:textSize="@dimen/coach_text" />
 
-            <com.gravejack.game.view.LiveButton android:id="@+id/coachNext" style="@style/PixelButton.Primary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/next" />
+                    <com.gravejack.game.view.LiveButton android:id="@+id/coachNext" style="@style/PixelButton.Primary" android:layout_width="match_parent" android:layout_height="42dp" android:minHeight="42dp" android:text="@string/next" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <com.gravejack.game.view.DeckView android:id="@+id/deck" android:layout_width="match_parent" android:layout_height="@dimen/deck" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/charms" android:layout_width="match_parent" android:layout_height="@dimen/relic_row" android:orientation="horizontal" />
-
+        <!-- The Reaper, the score and the hand -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:orientation="vertical">
 
-            <LinearLayout android:id="@+id/moons" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 
-            <TextView
-                android:id="@+id/rules"
-                style="@style/Label"
-                android:layout_width="0dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:includeFontPadding="false"
-                android:textSize="@dimen/rules_text" />
-        </LinearLayout>
+                <com.gravejack.game.view.TableView android:id="@+id/table" android:layout_width="match_parent" android:layout_height="match_parent" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+                <com.gravejack.game.view.LiveTextView
+                    android:id="@+id/speech"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/panel"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:includeFontPadding="false"
+                    android:padding="8dp"
+                    android:textColor="@color/text"
+                    android:textSize="17sp"
+                    android:visibility="invisible" />
+            </FrameLayout>
 
-            <com.gravejack.game.view.LiveTextView
-                android:id="@+id/handName"
-                style="@style/Number"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:includeFontPadding="false"
-                android:lineSpacingMultiplier="0.85"
-                android:maxLines="3"
-                android:textSize="@dimen/hand_text" />
+            <com.gravejack.game.view.SoulMeter android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="16dp" />
 
-            <LinearLayout style="@style/Label" android:background="@drawable/slot" android:gravity="center" android:minWidth="80dp" android:orientation="vertical" android:padding="5dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center_vertical" android:orientation="horizontal">
 
-                <com.gravejack.game.view.LiveTextView android:id="@+id/bones" style="@style/Number" android:includeFontPadding="false" android:textColor="@color/bones" android:textSize="28sp" />
+                <com.gravejack.game.view.LiveTextView
+                    android:id="@+id/handName"
+                    style="@style/Number"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:lineSpacingMultiplier="0.85"
+                    android:maxLines="2"
+                    android:textSize="@dimen/hand_text" />
 
-                <com.gravejack.game.view.LiveTextView style="@style/Label" android:includeFontPadding="false" android:text="@string/bones" android:textSize="15sp" />
+                <LinearLayout style="@style/Label" android:background="@drawable/slot" android:gravity="center" android:minWidth="66dp" android:orientation="vertical" android:padding="4dp">
+
+                    <com.gravejack.game.view.LiveTextView android:id="@+id/bones" style="@style/Number" android:includeFontPadding="false" android:textColor="@color/bones" android:textSize="24sp" />
+
+                    <com.gravejack.game.view.LiveTextView style="@style/Label" android:includeFontPadding="false" android:text="@string/bones" android:textSize="13sp" />
+                </LinearLayout>
+
+                <com.gravejack.game.view.LiveTextView style="@style/Number" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:text="×" android:textSize="22sp" />
+
+                <LinearLayout style="@style/Label" android:background="@drawable/slot" android:gravity="center" android:minWidth="66dp" android:orientation="vertical" android:padding="4dp">
+
+                    <com.gravejack.game.view.LiveTextView android:id="@+id/curse" style="@style/Number" android:includeFontPadding="false" android:textColor="@color/curse" android:textSize="24sp" />
+
+                    <com.gravejack.game.view.LiveTextView style="@style/Label" android:includeFontPadding="false" android:text="@string/curse" android:textSize="13sp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <com.gravejack.game.view.LiveTextView style="@style/Number" android:layout_marginStart="6dp" android:layout_marginEnd="6dp" android:text="×" android:textSize="26sp" />
-
-            <LinearLayout style="@style/Label" android:background="@drawable/slot" android:gravity="center" android:minWidth="80dp" android:orientation="vertical" android:padding="5dp">
-
-                <com.gravejack.game.view.LiveTextView android:id="@+id/curse" style="@style/Number" android:includeFontPadding="false" android:textColor="@color/curse" android:textSize="28sp" />
-
-                <com.gravejack.game.view.LiveTextView style="@style/Label" android:includeFontPadding="false" android:text="@string/curse" android:textSize="15sp" />
-            </LinearLayout>
+            <com.gravejack.game.view.HandView android:id="@+id/hand" android:layout_width="match_parent" android:layout_height="@dimen/hand" android:clipChildren="false" />
         </LinearLayout>
 
-        <com.gravejack.game.view.HandView
-            android:id="@+id/hand"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="10dp"
-            android:clipChildren="false" />
+        <!-- Moon and rules, pockets and actions -->
+        <LinearLayout android:layout_width="@dimen/side" android:layout_height="match_parent" android:orientation="vertical">
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:clipChildren="false" android:gravity="center_vertical|end" android:orientation="horizontal">
 
-            <com.gravejack.game.view.LiveButton android:id="@+id/play" style="@style/PixelButton.Primary" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_weight="4" />
+                <com.gravejack.game.view.SpriteView
+                    android:id="@+id/coin"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:layout_marginStart="-24dp"
+                    android:layout_marginTop="-26dp"
+                    android:layout_marginEnd="-24dp"
+                    android:layout_marginBottom="-14dp" />
 
-            <com.gravejack.game.view.LiveButton android:id="@+id/sort" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_marginStart="6dp" android:layout_marginEnd="6dp" android:layout_weight="2.4" />
+                <com.gravejack.game.view.LiveTextView android:id="@+id/coins" style="@style/Number" android:layout_marginEnd="6dp" android:textColor="@color/gold" android:textSize="24sp" />
 
-            <com.gravejack.game.view.LiveButton android:id="@+id/swap" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_weight="3" />
+                <com.gravejack.game.view.LiveButton android:id="@+id/help" style="@style/PixelButton" android:layout_width="@dimen/head_button" android:layout_height="@dimen/head_button" android:contentDescription="@string/help" android:minWidth="0dp" android:minHeight="0dp" android:padding="0dp" android:text="\?" />
+
+                <com.gravejack.game.view.LiveButton android:id="@+id/menu" style="@style/PixelButton" android:layout_width="@dimen/head_button" android:layout_height="@dimen/head_button" android:layout_marginStart="4dp" android:contentDescription="@string/menu" android:minWidth="0dp" android:minHeight="0dp" android:padding="0dp" android:text="=" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/moons" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" />
+
+            <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="4dp" android:layout_marginBottom="6dp" android:layout_weight="1">
+
+                <TextView android:id="@+id/rules" style="@style/Label" android:layout_width="match_parent" android:includeFontPadding="false" android:textSize="@dimen/rules_text" />
+            </ScrollView>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="@dimen/action" android:layout_marginBottom="6dp" android:orientation="horizontal">
+
+                <com.gravejack.game.view.CharmView android:id="@+id/pocket0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="6dp" android:layout_weight="1" />
+
+                <com.gravejack.game.view.CharmView android:id="@+id/pocket1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="@dimen/action" android:layout_marginBottom="6dp" android:orientation="horizontal">
+
+                <com.gravejack.game.view.LiveButton android:id="@+id/sort" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="6dp" android:layout_weight="1" android:minHeight="0dp" />
+
+                <com.gravejack.game.view.LiveButton android:id="@+id/swap" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:minHeight="0dp" />
+            </LinearLayout>
+
+            <com.gravejack.game.view.LiveButton android:id="@+id/play" style="@style/PixelButton.Primary" android:layout_width="match_parent" android:layout_height="@dimen/action" android:minHeight="0dp" />
         </LinearLayout>
     </LinearLayout>
 
