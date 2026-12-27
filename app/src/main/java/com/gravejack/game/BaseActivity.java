@@ -13,8 +13,13 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -23,9 +28,11 @@ import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.StormType;
 import com.gravejack.game.view.CharmView;
+import com.gravejack.game.view.DissolveView;
 import com.gravejack.game.view.Fx;
+import com.gravejack.game.view.LiveTextView;
 import com.gravejack.game.view.SpriteView;
-import com.gravejack.game.view.StageView;
+import com.gravejack.game.view.TableView;
 
 import java.util.Locale;
 import java.util.Random;
@@ -60,9 +67,11 @@ abstract class BaseActivity extends Activity {
     /** Sets the layout and keeps its content clear of system bars and cutouts. */
     void content(int layout) {
         setContentView(layout);
+        addContentView(new DissolveView(this), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        LiveTextView heading = findViewById(R.id.title);
+        heading.setResolves(400); // when the dissolve has cleared the top
         View content = findViewById(R.id.content);
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        else content.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        fullScreen(getWindow());
         int side = (int) (12 * dp), edge = (int) (8 * dp);
         content.setPadding(side, edge, side, edge);
         content.setOnApplyWindowInsetsListener((v, in) -> {
@@ -74,6 +83,31 @@ abstract class BaseActivity extends Activity {
             }
             return in;
         });
+    }
+
+    /** Hides the system bars, which a sideways phone has no room for, and uses the space beside the camera. */
+    static void fullScreen(Window w) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = w.getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(p);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+            WindowInsetsController bars = w.getDecorView().getWindowInsetsController();
+            if (bars == null) return;
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(WindowInsets.Type.systemBars());
+        } else {
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) fullScreen(getWindow());
     }
 
     @Override
@@ -124,15 +158,23 @@ abstract class BaseActivity extends Activity {
         ((TextView) findViewById(id)).setText(s);
     }
 
-    /** Fills the relic row and calls back with the tapped slot. */
+    /** Fills the relic row, or grid three wide, and calls back with the tapped slot. */
     void charmRow(java.util.function.IntConsumer onTap) {
-        LinearLayout row = findViewById(R.id.charms);
+        ViewGroup row = findViewById(R.id.charms);
+        int gap = (int) (6 * dp), cell = (getResources().getDimensionPixelSize(R.dimen.side) - 2 * gap) / 3;
         row.removeAllViews();
         for (int i = 0; i < Math.max(game.charmSlots(), game.charms.size()); i++) {
             CharmView v = new CharmView(this, null);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
-            if (i > 0) p.setMarginStart((int) (6 * dp));
-            row.addView(v, p);
+            if (row instanceof GridLayout) {
+                GridLayout.LayoutParams p = new GridLayout.LayoutParams();
+                p.width = p.height = cell;
+                p.setMargins(0, 0, i % 3 < 2 ? gap : 0, gap);
+                row.addView(v, p);
+            } else {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+                if (i > 0) p.setMarginStart(gap);
+                row.addView(v, p);
+            }
             if (i >= game.charms.size()) {
                 v.clear("Empty relic slot");
                 continue;
@@ -161,11 +203,17 @@ abstract class BaseActivity extends Activity {
         fx.playAt(overlay(), c[0], c[1], (int) (widthDp * dp));
     }
 
-    /** Plays an effect at a spot inside the graveyard scene. */
+    /** Plays an effect at a spot on the table. */
     void effect(Fx fx, int[] spot, int widthDp) {
-        StageView stage = findViewById(R.id.stage);
-        float[] c = centre(stage), s = stage.spot(spot);
-        fx.playAt(overlay(), c[0] - stage.getWidth() / 2f + s[0], c[1] - stage.getHeight() / 2f + s[1], (int) (widthDp * dp));
+        float[] c = centre(spot);
+        fx.playAt(overlay(), c[0], c[1], (int) (widthDp * dp));
+    }
+
+    /** Where a spot on the table sits inside the overlay. */
+    float[] centre(int[] spot) {
+        TableView table = findViewById(R.id.table);
+        float[] c = centre(table), s = table.spot(spot);
+        return new float[]{c[0] - table.getWidth() / 2f + s[0], c[1] - table.getHeight() / 2f + s[1]};
     }
 
     static void enable(View v, boolean on) {
@@ -204,7 +252,7 @@ abstract class BaseActivity extends Activity {
         Charm c = game.charms.get(slot);
         CharmView art = new CharmView(this, null);
         art.show(c);
-        Sheet s = new Sheet(this, c.label()).view(art, (int) (96 * dp), (int) (96 * dp));
+        Sheet s = new Sheet(this, c.label()).view(art, (int) (72 * dp), (int) (72 * dp));
         for (Charm p : c.parts())
             s.text(p.type.text + "." + (p.type.growthUnit() == null ? "" : " Now at +" + p.growth + " " + p.type.growthUnit() + "."));
         if (c.cursed()) s.text("Cursed. It can’t be sold.", R.color.blood, 19);
