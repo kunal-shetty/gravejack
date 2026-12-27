@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#07060D</color>
+    <color name="panel">#17122A</color>
+    <color name="panel_edge">#3B2F5C</color>
+    <color name="text">#ECE7F7</color>
+    <color name="soft">#A69DC2</color>
+    <color name="bones">#EFE6C8</color>
+    <color name="curse">#C07BFF</color>
+    <color name="blood">#FF6B7E</color>
+    <color name="gold">#F0B63C</color>
+    <color name="violet">#6A2FB5</color>
+    <color name="violet_edge">#A66BFF</color>
+</resources>
