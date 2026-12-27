@@ -41,7 +41,7 @@ import java.util.Random;
 /** Drives the real screens and saves a picture of each one to build/shots. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 35, qualifiers = "w360dp-h760dp-xhdpi")
+@Config(sdk = 35, qualifiers = "w800dp-h360dp-land-xhdpi")
 public class ScreensTest {
     private Store store;
 
@@ -53,6 +53,7 @@ public class ScreensTest {
     @Test
     public void titleThenTutorialThenMarket() throws Exception {
         TitleActivity title = Robolectric.setupActivity(TitleActivity.class);
+        idle(1500);
         shot(title.getWindow().getDecorView(), "1-title");
         title.findViewById(R.id.fresh).performClick();
         assertEquals(GameActivity.class.getName(), Shadows.shadowOf(title).getNextStartedActivity().getComponent().getClassName());
@@ -70,7 +71,9 @@ public class ScreensTest {
         shot(a.getWindow().getDecorView(), "3-kings");
         press(a, R.id.play);
         assertEquals("saved before the animation ends", 3, store.load().plays);
-        idle(900);
+        idle(2650);
+        shot(a.getWindow().getDecorView(), "4-flying");
+        idle(700);
         shot(a.getWindow().getDecorView(), "4-scoring");
         idle(5000);
         assertEquals(64, a.game.score);
@@ -87,6 +90,7 @@ public class ScreensTest {
 
         MarketActivity m = Robolectric.setupActivity(MarketActivity.class);
         tap(ShadowDialog.getLatestDialog(), "Let’s see");
+        idle(1500);
         shot(m.getWindow().getDecorView(), "6-market");
     }
 
@@ -100,6 +104,10 @@ public class ScreensTest {
         for (int i = 0; i < 3; i++) hand.getChildAt(i * 2).performClick();
         idle(300);
         shot(a.getWindow().getDecorView(), "7-reaper");
+        a.findViewById(R.id.deck).performClick();
+        idle(700);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "19-deck");
+        ShadowDialog.getLatestDialog().dismiss();
         a.findViewById(R.id.pocket0).performClick();
         shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "8-item");
         tap(ShadowDialog.getLatestDialog(), "Use it");
@@ -122,6 +130,7 @@ public class ScreensTest {
         g.openShop();
         store.save(g);
         MarketActivity m = Robolectric.setupActivity(MarketActivity.class);
+        idle(1500);
         shot(m.getWindow().getDecorView(), "10-market-full");
         ((ViewGroup) m.findViewById(R.id.charms)).getChildAt(1).performClick();
         shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "11-relic");
@@ -138,7 +147,7 @@ public class ScreensTest {
     }
 
     @Test
-    @Config(sdk = 35, qualifiers = "w320dp-h568dp-xhdpi")
+    @Config(sdk = 35, qualifiers = "w640dp-h320dp-land-xhdpi")
     public void smallPhone() throws Exception {
         Game g = loaded();
         store.save(g);
@@ -148,18 +157,21 @@ public class ScreensTest {
         View swap = a.findViewById(R.id.swap);
         int[] at = new int[2];
         swap.getLocationInWindow(at);
+        assertTrue("cards stay big enough to read and tap", hand(a).getChildAt(0).getHeight() >= 60 * a.dp);
         assertTrue("buttons stay on screen", at[1] + swap.getHeight() <= a.getWindow().getDecorView().getHeight());
     }
 
     /** The text size and display zoom of a real test phone. */
     @Test
-    @Config(sdk = 35, qualifiers = "w411dp-h868dp-280dpi", fontScale = 1.5f)
+    @Config(sdk = 35, qualifiers = "w868dp-h411dp-land-280dpi", fontScale = 1.5f)
     public void hugeText() throws Exception {
         store.save(loaded());
         GameActivity a = Robolectric.setupActivity(GameActivity.class);
         idle(1500);
         shot(a.getWindow().getDecorView(), "17-huge-text");
-        shot(Robolectric.setupActivity(TitleActivity.class).getWindow().getDecorView(), "18-title-huge");
+        TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        idle(1500);
+        shot(t.getWindow().getDecorView(), "18-title-huge");
     }
 
     @Test
@@ -167,7 +179,7 @@ public class ScreensTest {
         SplashActivity s = Robolectric.setupActivity(SplashActivity.class);
         View v = s.getWindow().getDecorView();
         long at = 20;
-        for (int[] stop : new int[][]{{1100, 1}, {1900, 2}, {2100, 3}, {3500, 4}}) {
+        for (int[] stop : new int[][]{{900, 1}, {1500, 2}, {2450, 3}, {2750, 4}, {3900, 5}}) {
             idle(stop[0] - at);
             shot(v, "splash-" + stop[1]);
             at = stop[0] + 20;
@@ -188,10 +200,15 @@ public class ScreensTest {
         store.recordWin(2);
         store.start(Game.newRun(new Random(2)));
         TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        idle(1500);
         shot(t.getWindow().getDecorView(), "15-title-records");
         t.findViewById(R.id.fresh).performClick();
         shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "16-tiers");
         assertEquals(3, store.unlocked());
+    }
+
+    private static HandView hand(Activity a) {
+        return a.findViewById(R.id.hand);
     }
 
     private static Game loaded() {
@@ -238,11 +255,11 @@ public class ScreensTest {
         return null;
     }
 
-    private static void idle(long ms) {
+    static void idle(long ms) {
         ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
-    private static void shot(View v, String name) throws Exception {
+    static void shot(View v, String name) throws Exception {
         idle(20);
         Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(b));
