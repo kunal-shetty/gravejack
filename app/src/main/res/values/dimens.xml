@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="relic_row">50dp</dimen>
-    <dimen name="action">54dp</dimen>
+    <dimen name="action">46dp</dimen>
     <dimen name="rules_text">14sp</dimen>
     <dimen name="hand_text">19sp</dimen>
+    <dimen name="hand">84dp</dimen>
+    <dimen name="deck">76dp</dimen>
+    <dimen name="side">146dp</dimen>
+    <dimen name="head_button">40dp</dimen>
+    <dimen name="coach_text">15sp</dimen>
 </resources>
