@@ -4,6 +4,8 @@ import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.SystemClock;
@@ -36,6 +38,16 @@ final class LiveText {
     private long changed;
     /** Letters appear one by one, like speech. */
     boolean spoken;
+    /** New letters start as a few big blocks and sharpen. */
+    boolean resolves;
+    /** Holds sharpening letters back until this time, for example while the screen is still covered. */
+    long notBefore;
+    /** Letters drag fading copies of themselves behind them. */
+    boolean trails;
+    private static final int RESOLVE_MS = 420;
+    private static final int[] BLOCKS = {4, 6, 10}; // blocks across the height of a letter, coarse to fine
+    private static final Paint HARD = Pixels.paint();
+    private static final Paint[] TRAIL = {tint(0xFF2A1250), tint(0xFF4A1F86), tint(0xFF7A3FD0)};
 
     /**
      * A letter drawn once onto a sheet shared by all text. Turning a picture is cheap, while turning a font
@@ -48,6 +60,8 @@ final class LiveText {
         final Rect from;
         final RectF to;
         final float width;
+        private final Bitmap source;
+        private final Bitmap[] rough = new Bitmap[BLOCKS.length];
 
         private Glyph(char ch, TextPaint paint) {
             Paint p = new Paint(paint);
@@ -72,6 +86,30 @@ final class LiveText {
             new Canvas(sheet).drawText(s, x + 2, y + 2 - m.top, p);
             x += w;
             row = Math.max(row, h);
+            source = sheet;
+        }
+
+        /** The letter shrunk to a few solid blocks, to be drawn back at full size. */
+        Bitmap rough(int step) {
+            if (rough[step] != null) return rough[step];
+            int h = BLOCKS[step] * 3 / 2, w = Math.max(2, Math.round((float) h * from.width() / from.height()));
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            int area = from.width() * from.height();
+            int[] in = new int[area], out = new int[w * h], sum = new int[w * h], count = new int[w * h];
+            source.getPixels(in, 0, from.width(), from.left, from.top, from.width(), from.height());
+            int ink = 0;
+            for (int i = 0; i < area; i++) {
+                int to = i / from.width() * h / from.height() * w + i % from.width() * w / from.width();
+                sum[to] += in[i] >>> 24;
+                count[to]++;
+                if (in[i] >>> 24 > 200) ink = in[i];
+            }
+            for (int i = 0; i < out.length; i++) {
+                int cover = count[i] == 0 ? 0 : sum[i] / count[i];
+                out[i] = cover > 110 ? ink : cover > 40 ? ink & 0xFFFFFF | 0x80000000 : 0;
+            }
+            b.setPixels(out, 0, w, 0, 0, w, h);
+            return rough[step] = b;
         }
 
         static Glyph of(char ch, TextPaint p) {
@@ -90,6 +128,12 @@ final class LiveText {
         this.power = power;
     }
 
+    private static Paint tint(int color) {
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        p.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        return p;
+    }
+
     static boolean moving() {
         return ValueAnimator.areAnimatorsEnabled();
     }
@@ -100,7 +144,7 @@ final class LiveText {
     }
 
     void textChanged() {
-        changed = SystemClock.uptimeMillis();
+        changed = Math.max(SystemClock.uptimeMillis(), notBefore);
         letters = null;
     }
 
@@ -139,6 +183,7 @@ final class LiveText {
         double t = now / 1000.0;
         c.save();
         c.translate(view.getTotalPaddingLeft(), view.getTotalPaddingTop());
+        if (trails) trail(c, t);
         for (int n = 0; n < letters.size(); n++) {
             Letter l = letters.get(n);
             int i = l.index;
@@ -155,12 +200,29 @@ final class LiveText {
             c.translate(l.x, l.base + dy);
             c.rotate(turn, 0, middle);
             if (grow != 1) c.scale(grow, grow, 0, middle);
-            c.drawBitmap(lettersSheet, l.glyph.from, l.glyph.to, SMOOTH);
+            long sharp = age - i * 26L;
+            if (!resolves || sharp >= RESOLVE_MS) c.drawBitmap(lettersSheet, l.glyph.from, l.glyph.to, SMOOTH);
+            else if (sharp >= 0) c.drawBitmap(l.glyph.rough((int) (sharp * BLOCKS.length / RESOLVE_MS)), null, l.glyph.to, HARD);
             c.restore();
         }
         c.restore();
         view.postInvalidateDelayed(nextFrame());
         return true;
+    }
+
+    /** Each copy sits lower and repeats an earlier moment of a slow wave, so the word seems to pull itself along. */
+    private void trail(Canvas c, double t) {
+        for (int k = 0; k < TRAIL.length; k++) {
+            int behind = TRAIL.length - k;
+            for (Letter l : letters) {
+                double then = t - behind * 0.16;
+                c.save();
+                c.translate(l.x + (float) Math.sin(then * 1.1 + l.index * 0.35) * l.size * 0.035f * behind,
+                        l.base + l.size * (0.055f * behind + 0.02f * behind * (float) Math.sin(then * 1.9 + l.index * 0.5)));
+                c.drawBitmap(lettersSheet, l.glyph.from, l.glyph.to, TRAIL[k]);
+                c.restore();
+            }
+        }
     }
 
     private static final class Letter {
