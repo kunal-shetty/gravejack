@@ -1,0 +1,255 @@
+package com.gravejack.game;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+
+import com.gravejack.game.rules.Card;
+import com.gravejack.game.rules.Charm;
+import com.gravejack.game.rules.CharmType;
+import com.gravejack.game.rules.Game;
+import com.gravejack.game.rules.ItemType;
+import com.gravejack.game.rules.StormType;
+import com.gravejack.game.view.HandView;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.time.Duration;
+import java.util.Random;
+
+/** Drives the real screens and saves a picture of each one to build/shots. */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 35, qualifiers = "w360dp-h760dp-xhdpi")
+public class ScreensTest {
+    private Store store;
+
+    @Before
+    public void setUp() {
+        store = new Store(RuntimeEnvironment.getApplication());
+    }
+
+    @Test
+    public void titleThenTutorialThenMarket() throws Exception {
+        TitleActivity title = Robolectric.setupActivity(TitleActivity.class);
+        shot(title.getWindow().getDecorView(), "1-title");
+        title.findViewById(R.id.fresh).performClick();
+        assertEquals(GameActivity.class.getName(), Shadows.shadowOf(title).getNextStartedActivity().getComponent().getClassName());
+
+        GameActivity a = Robolectric.setupActivity(GameActivity.class);
+        idle(1500);
+        shot(a.getWindow().getDecorView(), "2-tutorial");
+        press(a, R.id.coachNext);
+        press(a, R.id.coachNext);
+        HandView hand = a.findViewById(R.id.hand);
+        for (int i = 0; i < 2; i++) hand.getChildAt(i).performClick();
+        assertEquals("both kings move the lesson on", 3, a.game.lesson);
+        press(a, R.id.coachNext);
+        idle(300);
+        shot(a.getWindow().getDecorView(), "3-kings");
+        press(a, R.id.play);
+        assertEquals("saved before the animation ends", 3, store.load().plays);
+        idle(900);
+        shot(a.getWindow().getDecorView(), "4-scoring");
+        idle(5000);
+        assertEquals(64, a.game.score);
+        hand.getChildAt(7).performClick();
+        press(a, R.id.swap);
+        idle(1500);
+        press(a, R.id.coachNext);
+        a.game.goal = 65;
+        hand.getChildAt(0).performClick();
+        press(a, R.id.play);
+        idle(8000);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "5-won");
+        tap(ShadowDialog.getLatestDialog(), "To the night market");
+
+        MarketActivity m = Robolectric.setupActivity(MarketActivity.class);
+        tap(ShadowDialog.getLatestDialog(), "Let’s see");
+        shot(m.getWindow().getDecorView(), "6-market");
+    }
+
+    @Test
+    public void reaperRoundWithFullLoadout() throws Exception {
+        Game g = loaded();
+        store.save(g);
+        GameActivity a = Robolectric.setupActivity(GameActivity.class);
+        idle(1500);
+        HandView hand = a.findViewById(R.id.hand);
+        for (int i = 0; i < 3; i++) hand.getChildAt(i * 2).performClick();
+        idle(300);
+        shot(a.getWindow().getDecorView(), "7-reaper");
+        a.findViewById(R.id.pocket0).performClick();
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "8-item");
+        tap(ShadowDialog.getLatestDialog(), "Use it");
+        assertEquals(1, a.game.pocket.size());
+        a.game.plays = 1;
+        a.game.goal = Long.MAX_VALUE / 200;
+        press(a, R.id.play);
+        idle(12000);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "9-lost");
+        assertNull("a lost run is gone", store.load());
+    }
+
+    @Test
+    public void marketSheets() throws Exception {
+        store.flag("market-seen", true);
+        Game g = loaded();
+        g.screen = Game.Screen.WON;
+        g.coins = 60;
+        g.pocket.clear();
+        g.openShop();
+        store.save(g);
+        MarketActivity m = Robolectric.setupActivity(MarketActivity.class);
+        shot(m.getWindow().getDecorView(), "10-market-full");
+        ((ViewGroup) m.findViewById(R.id.charms)).getChildAt(1).performClick();
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "11-relic");
+        tap(ShadowDialog.getLatestDialog(), "Fuse\n8 coins");
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "12-fuse");
+        tap(ShadowDialog.getLatestDialog(), null);
+        assertEquals(4, m.game.charms.size());
+        ShadowDialog.getLatestDialog().dismiss();
+        ViewGroup stock = m.findViewById(R.id.stock);
+        stock.getChildAt(stock.getChildCount() - 1).findViewById(R.id.buy).performClick();
+        assertTrue(m.game.pendingDust >= 0);
+        assertTrue("a paid dust survives closing the app", store.load().pendingDust >= 0);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "13-dust");
+    }
+
+    @Test
+    @Config(sdk = 35, qualifiers = "w320dp-h568dp-xhdpi")
+    public void smallPhone() throws Exception {
+        Game g = loaded();
+        store.save(g);
+        GameActivity a = Robolectric.setupActivity(GameActivity.class);
+        idle(1500);
+        shot(a.getWindow().getDecorView(), "14-small");
+        View swap = a.findViewById(R.id.swap);
+        int[] at = new int[2];
+        swap.getLocationInWindow(at);
+        assertTrue("buttons stay on screen", at[1] + swap.getHeight() <= a.getWindow().getDecorView().getHeight());
+    }
+
+    /** The text size and display zoom of a real test phone. */
+    @Test
+    @Config(sdk = 35, qualifiers = "w411dp-h868dp-280dpi", fontScale = 1.5f)
+    public void hugeText() throws Exception {
+        store.save(loaded());
+        GameActivity a = Robolectric.setupActivity(GameActivity.class);
+        idle(1500);
+        shot(a.getWindow().getDecorView(), "17-huge-text");
+        shot(Robolectric.setupActivity(TitleActivity.class).getWindow().getDecorView(), "18-title-huge");
+    }
+
+    @Test
+    public void introThenTitle() throws Exception {
+        SplashActivity s = Robolectric.setupActivity(SplashActivity.class);
+        View v = s.getWindow().getDecorView();
+        long at = 20;
+        for (int[] stop : new int[][]{{1100, 1}, {1900, 2}, {2100, 3}, {3500, 4}}) {
+            idle(stop[0] - at);
+            shot(v, "splash-" + stop[1]);
+            at = stop[0] + 20;
+        }
+        assertNull(Shadows.shadowOf(s).getNextStartedActivity());
+        idle(1000);
+        assertEquals(TitleActivity.class.getName(), Shadows.shadowOf(s).getNextStartedActivity().getComponent().getClassName());
+        assertTrue(s.isFinishing());
+
+        store.flag(SplashActivity.NO_INTRO, true);
+        SplashActivity quiet = Robolectric.buildActivity(SplashActivity.class).create().get();
+        assertTrue("the intro can be turned off", quiet.isFinishing());
+    }
+
+    @Test
+    public void tiersAfterWinning() throws Exception {
+        store.recordWin(1);
+        store.recordWin(2);
+        store.start(Game.newRun(new Random(2)));
+        TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        shot(t.getWindow().getDecorView(), "15-title-records");
+        t.findViewById(R.id.fresh).performClick();
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "16-tiers");
+        assertEquals(3, store.unlocked());
+    }
+
+    private static Game loaded() {
+        Random r = new Random(4);
+        Game g = Game.newRun(r);
+        g.night = 3;
+        g.watch = Game.STORM;
+        g.storms.clear();
+        g.storms.add(StormType.FOG);
+        g.storms.add(StormType.THIEF);
+        g.coins = 14;
+        for (CharmType t : new CharmType[]{CharmType.STONE, CharmType.CROWN, CharmType.CANDLE, CharmType.YARN, CharmType.XBELL}) g.charms.add(new Charm(t));
+        g.charms.get(0).fused = new Charm(CharmType.LEAF);
+        g.charms.get(2).growth = 7;
+        g.charms.get(3).growth = 45;
+        g.pocket.add(ItemType.SPARK);
+        g.pocket.add(ItemType.CALM);
+        g.deck.get(3).coat = Card.Coat.WAXED;
+        for (Card c : g.deck) c.coat = c.rank % 4 == 0 ? Card.Coat.PRISM : c.rank % 5 == 0 ? Card.Coat.FLARING : c.coat;
+        g.startRound();
+        return g;
+    }
+
+    private static void press(Activity a, int id) {
+        View v = a.findViewById(id);
+        assertTrue("button is enabled", v.isEnabled() && v.getVisibility() == View.VISIBLE);
+        v.performClick();
+    }
+
+    /** Taps the sheet button with this label, or the first one. */
+    private static void tap(Dialog d, String label) {
+        Button b = find((ViewGroup) d.getWindow().getDecorView(), label);
+        assertNotNull(label, b);
+        b.performClick();
+    }
+
+    private static Button find(ViewGroup g, String label) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View v = g.getChildAt(i);
+            if (v instanceof Button && (label == null || ((Button) v).getText().toString().equals(label))) return (Button) v;
+            Button b = v instanceof ViewGroup ? find((ViewGroup) v, label) : null;
+            if (b != null) return b;
+        }
+        return null;
+    }
+
+    private static void idle(long ms) {
+        ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static void shot(View v, String name) throws Exception {
+        idle(20);
+        Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+        v.draw(new Canvas(b));
+        File dir = new File(System.getProperty("shots"));
+        dir.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+}
