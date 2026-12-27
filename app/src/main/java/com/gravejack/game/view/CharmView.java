@@ -22,8 +22,6 @@ public class CharmView extends View {
     private final double phase = Math.random() * 6;
     private Bitmap first, second;
     private boolean asleep;
-    /** Art size when this slot stands in the scene, or 0 for a framed slot. */
-    private float billboard;
     private String badge;
 
     public CharmView(Context context, AttributeSet attrs) {
@@ -32,13 +30,6 @@ public class CharmView extends View {
         text.setColor(0xFFFFFFFF);
         text.setTextAlign(Paint.Align.RIGHT);
         clear(null);
-    }
-
-    /** Stands in the graveyard scene, so it has no frame of its own. */
-    public void setBillboard(float size) {
-        billboard = size;
-        setBackground(null);
-        invalidate();
     }
 
     public void clear(String description) {
@@ -70,8 +61,7 @@ public class CharmView extends View {
         second = b == null ? null : Pixels.deep(b);
         this.asleep = asleep;
         this.badge = badge;
-        if (billboard > 0) setBackground(null);
-        else setBackgroundResource(cursed ? R.drawable.panel_curse : R.drawable.slot);
+        setBackgroundResource(cursed ? R.drawable.panel_curse : R.drawable.slot);
         setContentDescription(description);
         setClickable(false);
         invalidate();
@@ -80,7 +70,7 @@ public class CharmView extends View {
     @Override
     protected void onDraw(Canvas c) {
         if (first == null) return;
-        float w = getWidth(), h = getHeight(), s = billboard > 0 ? billboard : Math.min(w, h) * 0.8f, x = (w - s) / 2, y = billboard > 0 ? h - s : (h - s) / 2;
+        float w = getWidth(), h = getHeight(), s = Math.min(w, h) * 0.8f, x = (w - s) / 2, y = (h - s) / 2;
         boolean alive = LiveText.moving();
         double t = SystemClock.uptimeMillis() / 1000.0 + phase;
         if (alive && !asleep) {
@@ -88,7 +78,6 @@ public class CharmView extends View {
             float swell = 1 + 0.035f * (float) Math.sin(t * 2.1);
             c.scale(swell, swell, w / 2, y + s);
             c.rotate(2.5f * (float) Math.sin(t * 1.3), w / 2, h / 2);
-            if (billboard > 0) c.translate(0, -billboard * 0.08f * (1 + (float) Math.sin(t * 2.4)));
         }
         paint.setAlpha(asleep ? 70 : 255);
         if (second == null) draw(c, first, x, y, s);
