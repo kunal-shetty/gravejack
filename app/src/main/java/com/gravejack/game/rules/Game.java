@@ -1,0 +1,476 @@
+package com.gravejack.game.rules;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/** The state of one run and every action the player can take. No Android code lives in this package. */
+public final class Game {
+    /** Dusk goal for each night: the main difficulty dial. */
+    private static final int[] GOALS = {260, 850, 2800, 9000, 26000};
+    private static final double[] WATCH_FACTOR = {1, 1.5, 2.1};
+    private static final double ENDLESS = 3.2;
+
+    public static final String[] WATCHES = {"Dusk", "Midnight", "The Reaper"};
+    public static final String[] MOONS = {"New moon", "Waxing moon", "Full moon", "Waning moon"};
+    public static final String[] MOON_EFFECTS = {"no effect", "+20 bones", "×1.5 curse", "+2 coins"};
+    public static final int STORM = 2, FULL_MOON = 2;
+    public static final int NIGHTS = 5, MIN_DECK = 42, FUSE_COST = 8, CHARM_SLOTS = 5, POCKETS = 2;
+
+    public enum Screen { ROUND, WON, LOST, SHOP }
+
+    public static final class PayLine {
+        public final String label;
+        public final int coins;
+
+        PayLine(String label, int coins) {
+            this.label = label;
+            this.coins = coins;
+        }
+    }
+
+    /** Each tier keeps every rule of the tiers below it. */
+    public static final String[] TIERS = {
+            "The standard bargain",
+            "Souls owed rise by 20%",
+            "Interest stops at 2 coins",
+            "The Reaper brings one more rule",
+            "Unused plays pay nothing",
+            "Only 4 relic slots"};
+
+    // The run
+    public int tier = 1;
+    /** Position in the guided first round, or -1 when it isn't running. */
+    public int lesson = -1;
+    public int night = 1, watch, coins = 4, moon, nextId;
+    public final List<Card> deck = new ArrayList<>();
+    public final List<Charm> charms = new ArrayList<>();
+    public final List<ItemType> pocket = new ArrayList<>();
+    public final Map<HandType, Integer> levels = new EnumMap<>(HandType.class);
+    public final Map<HandType, Integer> timesPlayed = new EnumMap<>(HandType.class);
+    public final Set<StormType> storms = EnumSet.noneOf(StormType.class);
+    public int stormSuit;
+    public long best;
+    public HandType bestType = HandType.HIGH;
+    public boolean sortBySuit, cleared;
+    public Screen screen = Screen.ROUND;
+
+    // The current round
+    public long score, goal;
+    public int plays, swaps, handSize, bonusBones;
+    public double bonusTimes = 1;
+    public boolean calm;
+    public HandType jinx = HandType.HIGH;
+    public final Set<HandType> used = EnumSet.noneOf(HandType.class);
+    public final List<Card> hand = new ArrayList<>(), draw = new ArrayList<>();
+
+    // The current market
+    public final List<Offer> stock = new ArrayList<>();
+    public int restockCost = 3;
+    public boolean fusedHere;
+    /** A dust that is paid for but not used yet, and the cards it may be used on. */
+    public int pendingDust = -1;
+    public final List<Integer> pendingCards = new ArrayList<>();
+
+    private final Random random;
+
+    /** An empty shell, for loading a save. Use {@link #newRun} to start playing. */
+    public Game(Random random) {
+        this.random = random;
+    }
+
+    public static Game newRun(Random random) {
+        return newRun(random, 1);
+    }
+
+    public static Game newRun(Random random, int tier) {
+        Game g = new Game(random);
+        g.tier = tier;
+        for (int s = 0; s < 4; s++)
+            for (int r = 2; r <= 14; r++) g.deck.add(new Card(g.nextId++, r, s, Card.Coat.NONE));
+        g.rollStorm();
+        g.startRound();
+        return g;
+    }
+
+    /** A normal first-tier run whose opening round is stacked for teaching: two kings to start with. */
+    public static Game newLesson(Random random) {
+        Game g = newRun(random);
+        g.lesson = 0;
+        g.goal = 150;
+        g.draw.addAll(g.hand);
+        g.hand.clear();
+        // Dealt from the end: K K 9 7 6 4 3 2, no flush and no straight. The next cards give another pair.
+        int[][] order = {{13, 0}, {13, 1}, {9, 2}, {7, 3}, {6, 0}, {4, 1}, {3, 2}, {2, 3}, {12, 0}, {12, 1}, {9, 0}, {9, 3}};
+        for (int i = order.length - 1; i >= 0; i--)
+            for (Card c : g.deck)
+                if (c.rank == order[i][0] && c.suit == order[i][1]) {
+                    g.draw.remove(c);
+                    g.draw.add(c);
+                }
+        g.fill();
+        return g;
+    }
+
+    // ---- Lookups ----
+
+    public int charmSlots() {
+        return tier >= 6 ? CHARM_SLOTS - 1 : CHARM_SLOTS;
+    }
+
+    public int level(HandType t) {
+        return levels.getOrDefault(t, 1);
+    }
+
+    public int count(CharmType type) {
+        int n = 0;
+        for (Charm c : charms) for (Charm p : c.parts()) if (p.type == type) n++;
+        return n;
+    }
+
+    public boolean storm(StormType s) {
+        return watch == STORM && !calm && storms.contains(s);
+    }
+
+    public boolean moonOff() {
+        return storm(StormType.CLOUD) || count(CharmType.XEYE) > 0;
+    }
+
+    public boolean fogged(Card c) {
+        return storm(StormType.FOG) && c.suit == stormSuit;
+    }
+
+    public HandType favourite() {
+        HandType top = HandType.HIGH;
+        for (HandType h : HandType.values())
+            if (timesPlayed.getOrDefault(h, 0) > timesPlayed.getOrDefault(top, 0)) top = h;
+        return top;
+    }
+
+    public long goalNow() {
+        double v = night <= NIGHTS ? GOALS[night - 1] : GOALS[NIGHTS - 1] * Math.pow(ENDLESS, night - NIGHTS);
+        double t = v * WATCH_FACTOR[watch] * (tier >= 2 ? 1.2 : 1);
+        double p = Math.pow(10, Math.max(1, Math.floor(Math.log10(t)) - 1));
+        return Math.round(Math.round(t / p) * p);
+    }
+
+    public int baseBones(HandType t) {
+        int w = t.bonesAt(level(t));
+        return storm(StormType.DAMP) ? (w + 1) / 2 : w;
+    }
+
+    public int baseCurse(HandType t) {
+        int f = t.curseAt(level(t));
+        return storm(StormType.DAMP) ? (f + 1) / 2 : f;
+    }
+
+    public Card card(int id) {
+        for (Card c : deck) if (c.id == id) return c;
+        return null;
+    }
+
+    // ---- A round ----
+
+    private void rollStorm() {
+        List<StormType> pool = new ArrayList<>();
+        for (StormType s : StormType.values()) if (s != StormType.LONG && !storms.contains(s)) pool.add(s);
+        Collections.shuffle(pool, random);
+        storms.clear();
+        int more = tier >= 4 ? 1 : 0;
+        if (night == NIGHTS) {
+            storms.add(StormType.LONG);
+            storms.addAll(pool.subList(0, 1 + more));
+        } else {
+            storms.addAll(pool.subList(0, more + (night < 3 ? 1 : night < NIGHTS ? 2 : 3)));
+        }
+        stormSuit = random.nextInt(4);
+    }
+
+    public void startRound() {
+        screen = Screen.ROUND;
+        calm = false;
+        score = 0;
+        goal = goalNow();
+        jinx = favourite();
+        bonusBones = 0;
+        bonusTimes = 1;
+        used.clear();
+        plays = 4 + count(CharmType.CLOCK) - count(CharmType.XBELL);
+        swaps = storm(StormType.STILL) ? 0 : fullSwaps();
+        handSize = 8 + count(CharmType.BAG) - 2 * count(CharmType.XCHAIN);
+        draw.clear();
+        draw.addAll(deck);
+        Collections.shuffle(draw, random);
+        hand.clear();
+        fill();
+        doze();
+    }
+
+    private int fullSwaps() {
+        return Math.max(0, 3 - 2 * count(CharmType.XGLASS));
+    }
+
+    /** Storm rules that put charms to sleep. */
+    private void doze() {
+        for (Charm c : charms) c.asleep = false;
+        if (charms.isEmpty()) return;
+        if (storm(StormType.THIEF)) {
+            Charm top = charms.get(0);
+            for (Charm c : charms) if (c.cost() > top.cost()) top = c;
+            top.asleep = true;
+        }
+        if (storm(StormType.LONG)) charms.get(random.nextInt(charms.size())).asleep = true;
+    }
+
+    private List<Integer> fill() {
+        List<Integer> drawn = new ArrayList<>();
+        while (hand.size() < handSize && !draw.isEmpty()) {
+            Card c = draw.remove(draw.size() - 1);
+            hand.add(c);
+            drawn.add(c.id);
+        }
+        sortHand();
+        return drawn;
+    }
+
+    public void sortHand() {
+        Collections.sort(hand, (a, b) -> {
+            int rank = b.rank - a.rank, suit = a.suit - b.suit;
+            return sortBySuit ? (suit != 0 ? suit : rank) : (rank != 0 ? rank : suit);
+        });
+    }
+
+    /**
+     * Plays a hand and settles everything that follows from it, so the state is safe to save
+     * before any animation starts.
+     */
+    public ScoreResult play(List<Card> cards) {
+        for (Charm c : charms)
+            for (Charm p : c.parts()) if (p.type == CharmType.CANDLE && !c.asleep) p.growth++;
+        ScoreResult r = Scorer.score(this, cards);
+        score += r.total;
+        coins += r.coins;
+        plays--;
+        used.add(r.type);
+        timesPlayed.put(r.type, timesPlayed.getOrDefault(r.type, 0) + 1);
+        moon = (moon + 1) % 4;
+        bonusBones = 0;
+        bonusTimes = 1;
+        if (r.total > best) {
+            best = r.total;
+            bestType = r.type;
+        }
+        hand.removeAll(cards);
+        if (score >= goal) {
+            screen = Screen.WON;
+            return r;
+        }
+        if (storm(StormType.HAIL)) {
+            List<Card> left = new ArrayList<>(hand);
+            Collections.shuffle(left, random);
+            for (Card c : left.subList(0, Math.min(2, left.size()))) {
+                r.hail.add(c.id);
+                hand.remove(c);
+            }
+        }
+        if (plays > 0) {
+            r.drawn.addAll(fill());
+            doze();
+        }
+        if (plays <= 0 || hand.isEmpty()) screen = Screen.LOST;
+        return r;
+    }
+
+    /** Throws cards away and returns the ids of the new ones. */
+    public List<Integer> swap(List<Card> cards) {
+        swaps--;
+        moon = (moon + 1) % 4;
+        for (Charm c : charms)
+            for (Charm p : c.parts()) if (p.type == CharmType.YARN) p.growth += 3 * cards.size();
+        hand.removeAll(cards);
+        return fill();
+    }
+
+    public boolean canUse(ItemType item, int selected) {
+        switch (item) {
+            case INK: return selected == 2 || selected == 3;
+            case CALM: return watch == STORM && !calm;
+            case MOONSTONE: return moon != FULL_MOON && !moonOff();
+            case FLASK: return bonusBones == 0;
+            case SPARK: return bonusTimes == 1;
+            default: return true;
+        }
+    }
+
+    /** Uses a pocket item and returns the ids of any cards drawn. */
+    public List<Integer> useItem(int slot, List<Card> selected) {
+        switch (pocket.remove(slot)) {
+            case MOONSTONE:
+                moon = FULL_MOON;
+                break;
+            case SPARE:
+                plays++;
+                break;
+            case FLASK:
+                bonusBones = 80;
+                break;
+            case SPARK:
+                bonusTimes = 1.5;
+                break;
+            case BREEZE:
+                draw.addAll(hand);
+                Collections.shuffle(draw, random);
+                hand.clear();
+                return fill();
+            case INK:
+                int suit = selected.get(0).suit;
+                for (Card c : selected) c.suit = suit;
+                sortHand();
+                break;
+            case CALM:
+                if (storm(StormType.STILL)) swaps = fullSwaps();
+                calm = true;
+                doze();
+                break;
+        }
+        return new ArrayList<>();
+    }
+
+    // ---- The market ----
+
+    public List<PayLine> payout() {
+        List<PayLine> out = new ArrayList<>();
+        out.add(new PayLine(WATCHES[watch] + " survived", new int[]{4, 5, 7}[watch]));
+        if (plays > 0 && tier < 5) out.add(new PayLine("Unused plays", plays));
+        int interest = Math.min(tier >= 3 ? 2 : 5, coins / 5);
+        if (interest > 0) out.add(new PayLine("Interest, 1 for every 5 coins", interest));
+        int tooth = count(CharmType.TOOTH), rust = count(CharmType.XCOIN);
+        if (tooth > 0) out.add(new PayLine("Gold Tooth", 4 * tooth));
+        if (rust > 0) out.add(new PayLine("Cursed Coin", -4 * rust));
+        return out;
+    }
+
+    /** True once the last storm of the last night is beaten for the first time. */
+    public boolean finalWin() {
+        return night == NIGHTS && watch == STORM && !cleared;
+    }
+
+    public void openShop() {
+        if (finalWin()) cleared = true;
+        for (PayLine p : payout()) coins += p.coins;
+        coins = Math.max(0, coins);
+        for (Charm c : charms) c.asleep = false;
+        screen = Screen.SHOP;
+        hand.clear(); // market dusts can remove cards, so nothing may point at last round's
+        draw.clear();
+        restockCost = 3;
+        fusedHere = false;
+        fillStock();
+        if (++watch > STORM) {
+            watch = 0;
+            night++;
+            rollStorm();
+        }
+    }
+
+    private void fillStock() {
+        List<CharmType> good = new ArrayList<>(), bad = new ArrayList<>();
+        for (CharmType t : CharmType.values()) if (count(t) == 0) (t.cursed() ? bad : good).add(t);
+        Collections.shuffle(good, random);
+        Collections.shuffle(bad, random);
+        stock.clear();
+        for (int i = 0; i < 3; i++) {
+            boolean curse = i == 2 && !bad.isEmpty() && random.nextDouble() < 0.45;
+            List<CharmType> from = curse ? bad : good;
+            if (!from.isEmpty()) stock.add(new Offer(from.remove(from.size() - 1), null, null, null, 0));
+        }
+        stock.add(new Offer(null, pick(ItemType.values()), null, null, 0));
+        HandType wick;
+        do wick = pick(HandType.values()); while (wick == HandType.FIVE);
+        stock.add(new Offer(null, null, wick, null, 0));
+        DustType dust;
+        do dust = pick(DustType.values()); while (dust == DustType.SNUFF && deck.size() < MIN_DECK + 2);
+        stock.add(new Offer(null, null, null, dust, random.nextInt(4)));
+    }
+
+    private <T> T pick(T[] from) {
+        return from[random.nextInt(from.length)];
+    }
+
+    public boolean canBuy(Offer o) {
+        return !o.sold && coins >= o.cost()
+                && (o.charm == null || charms.size() < charmSlots())
+                && (o.item == null || pocket.size() < POCKETS);
+    }
+
+    public boolean buy(int slot) {
+        Offer o = stock.get(slot);
+        if (!canBuy(o)) return false;
+        coins -= o.cost();
+        o.sold = true;
+        if (o.charm != null) charms.add(new Charm(o.charm));
+        else if (o.item != null) pocket.add(o.item);
+        else if (o.wick != null) levels.put(o.wick, level(o.wick) + 1);
+        else {
+            List<Card> some = new ArrayList<>(deck);
+            Collections.shuffle(some, random);
+            some = some.subList(0, 8);
+            Collections.sort(some, (a, b) -> b.rank - a.rank);
+            pendingDust = slot;
+            pendingCards.clear();
+            for (Card c : some) pendingCards.add(c.id);
+        }
+        return true;
+    }
+
+    public void applyDust(Set<Integer> ids) {
+        Offer o = stock.get(pendingDust);
+        for (int id : ids) {
+            Card c = card(id);
+            switch (o.dust) {
+                case SNUFF: deck.remove(c); break;
+                case SPORE: deck.add(new Card(nextId++, c.rank, c.suit, c.coat)); break;
+                case DYE: c.suit = o.suit; break;
+                case WAXED: c.coat = Card.Coat.WAXED; break;
+                case FLARING: c.coat = Card.Coat.FLARING; break;
+                case PRISM: c.coat = Card.Coat.PRISM; break;
+            }
+        }
+        pendingDust = -1;
+        pendingCards.clear();
+    }
+
+    public boolean restock() {
+        if (coins < restockCost) return false;
+        coins -= restockCost++;
+        fillStock();
+        return true;
+    }
+
+    /** Selling is only possible in the market, so a round bonus can't be kept after selling its charm. */
+    public boolean sell(int slot) {
+        if (screen != Screen.SHOP || charms.get(slot).cursed()) return false;
+        coins += charms.remove(slot).sellValue();
+        return true;
+    }
+
+    public void moveCharm(int from, int to) {
+        Collections.swap(charms, from, to);
+    }
+
+    /** Fuses two charms into the left one's slot. */
+    public boolean fuse(int i, int j) {
+        Charm a = charms.get(Math.min(i, j)), b = charms.get(Math.max(i, j));
+        if (screen != Screen.SHOP || fusedHere || coins < FUSE_COST || !a.canFuseWith(b)) return false;
+        a.fused = b;
+        charms.remove(b);
+        coins -= FUSE_COST;
+        fusedHere = true;
+        return true;
+    }
+}
