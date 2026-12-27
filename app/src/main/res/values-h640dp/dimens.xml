@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <dimen name="relic_row">64dp</dimen>
-    <dimen name="action">64dp</dimen>
-    <dimen name="rules_text">17sp</dimen>
-    <dimen name="hand_text">24sp</dimen>
-</resources>
