@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.gravejack.game.view.LiveButton;
+import com.gravejack.game.view.LiveTextView;
 
 /** A pop-up panel built up line by line. Every button closes it before acting. */
 final class Sheet {
@@ -26,7 +27,9 @@ final class Sheet {
         dialog = new Dialog(activity, R.style.SheetDialog);
         dialog.setContentView(R.layout.sheet);
         body = dialog.findViewById(R.id.body);
-        ((TextView) dialog.findViewById(R.id.sheetTitle)).setText(title);
+        LiveTextView heading = dialog.findViewById(R.id.sheetTitle);
+        heading.setText(title);
+        heading.setResolves(80);
     }
 
     Sheet text(CharSequence s) { return text(s, R.color.text, 19); }
@@ -91,6 +94,7 @@ final class Sheet {
     Dialog show(boolean cancelable) {
         dialog.setCancelable(cancelable);
         dialog.show();
+        BaseActivity.fullScreen(dialog.getWindow());
         return dialog;
     }
 }
