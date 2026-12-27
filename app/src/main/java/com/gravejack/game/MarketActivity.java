@@ -14,6 +14,7 @@ import com.gravejack.game.rules.Offer;
 import com.gravejack.game.view.CardView;
 import com.gravejack.game.view.CharmView;
 import com.gravejack.game.view.Fx;
+import com.gravejack.game.view.NightView;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -31,6 +32,7 @@ public class MarketActivity extends BaseActivity {
             return;
         }
         content(R.layout.activity_market);
+        ((NightView) findViewById(R.id.night)).hideMoon(); // the relics stand where it would be
         spinCoin();
         findViewById(R.id.restock).setOnClickListener(v -> {
             if (!game.restock()) return;
@@ -104,8 +106,9 @@ public class MarketActivity extends BaseActivity {
     private void dust() {
         Offer o = game.stock.get(game.pendingDust);
         GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(4);
-        int w = (int) Math.min(70 * dp, (getResources().getDisplayMetrics().widthPixels * 0.92f - 70 * dp) / 4);
+        int columns = Math.max(4, Math.min(8, game.pendingCards.size()));
+        grid.setColumnCount(columns);
+        int w = (int) Math.min(70 * dp, (getResources().getDisplayMetrics().widthPixels * 0.72f - 90 * dp) / columns);
         for (int id : game.pendingCards) {
             CardView c = new CardView(this, game.card(id), false);
             c.setSelected(picked.contains(id));
@@ -142,7 +145,6 @@ public class MarketActivity extends BaseActivity {
         show(charmSheet(slot)
                 .button("Move left", false, slot > 0, () -> move(slot, slot - 1))
                 .button("Move right", false, slot < game.charms.size() - 1, () -> move(slot, slot + 1))
-                .row()
                 .button(c.cursed() ? "Can’t sell" : "Sell for " + c.sellValue(), false, !c.cursed(), () -> {
                     game.sell(slot);
                     sfx.note(260);
