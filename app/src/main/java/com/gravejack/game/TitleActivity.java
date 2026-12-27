@@ -4,7 +4,7 @@ import android.os.Bundle;
 import android.view.View;
 
 import com.gravejack.game.rules.Game;
-import com.gravejack.game.view.StageView;
+import com.gravejack.game.view.LiveTextView;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,7 +16,7 @@ public class TitleActivity extends BaseActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         content(R.layout.activity_title);
-        ((StageView) findViewById(R.id.stage)).showTitle();
+        ((LiveTextView) findViewById(R.id.title)).setTrails();
         findViewById(R.id.resume).setOnClickListener(v -> go(game.screen == Game.Screen.SHOP ? MarketActivity.class : GameActivity.class));
         findViewById(R.id.fresh).setOnClickListener(v -> {
             if (store.runs() == 0) replacing(() -> begin(Game.newLesson(new Random())));
@@ -49,7 +49,8 @@ public class TitleActivity extends BaseActivity {
         for (int t = 1; t <= Game.TIERS.length; t++) {
             int tier = t;
             boolean on = t <= store.unlocked();
-            s.row().button(twoLines("Tier " + t, on ? Game.TIERS[t - 1] : "Locked"), t == store.unlocked(), on,
+            if (t % 2 == 1) s.row();
+            s.button(twoLines("Tier " + t, on ? Game.TIERS[t - 1] : "Locked"), t == store.unlocked(), on,
                     () -> replacing(() -> begin(Game.newRun(new Random(), tier))));
         }
         show(s, true);
