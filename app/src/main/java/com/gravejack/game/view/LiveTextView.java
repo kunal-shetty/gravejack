@@ -2,6 +2,7 @@ package com.gravejack.game.view;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.widget.TextView;
 
@@ -19,6 +20,18 @@ public class LiveTextView extends TextView {
 
     public void setSpoken() {
         live.spoken = true;
+    }
+
+    /** For headings: new text sharpens out of big blocks, at first after a delay. */
+    public void setResolves(int delayMs) {
+        live.notBefore = SystemClock.uptimeMillis() + delayMs;
+        live.resolves = true;
+        live.textChanged();
+    }
+
+    /** For the game's name: letters drag a violet trail. */
+    public void setTrails() {
+        live.trails = true;
     }
 
     @Override
