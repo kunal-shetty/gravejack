@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/panel"
+    android:padding="3dp">
+
+    <LinearLayout android:id="@+id/body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+
+        <com.gravejack.game.view.LiveTextView android:id="@+id/sheetTitle" style="@style/Number" android:accessibilityHeading="true" android:layout_marginBottom="6dp" android:maxLines="3" android:textSize="30sp" />
+    </LinearLayout>
+</ScrollView>
