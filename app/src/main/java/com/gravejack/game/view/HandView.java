@@ -82,8 +82,9 @@ public class HandView extends ViewGroup {
             addView(v);
             if (fresh.contains(c.id)) {
                 v.setAlpha(0);
-                v.setTranslationY(60 * dp);
-                v.animate().alpha(1).translationY(0).setStartDelay(45L * n++).setDuration(160);
+                v.setTranslationX(-getWidth() * 0.6f); // from the deck, at the bottom left
+                v.setTranslationY(30 * dp);
+                v.animate().alpha(1).translationX(0).translationY(0).setStartDelay(45L * n++).setDuration(220);
             }
         }
     }
@@ -108,16 +109,16 @@ public class HandView extends ViewGroup {
         if (onChange != null) onChange.run();
     }
 
-    private int cardWidth(int width) {
-        return (int) Math.min(78 * dp, width / 4.6f);
+    private int cardWidth(int width, int height) {
+        return (int) Math.min(Math.min(84 * dp, width / 4.6f), (height - 16 * dp) * 24 / 34);
     }
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        int w = MeasureSpec.getSize(widthSpec), cw = cardWidth(w), ch = cw * 34 / 24;
+        int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec), cw = Math.max(1, cardWidth(w, h)), ch = cw * 34 / 24;
         for (int i = 0; i < getChildCount(); i++)
             getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
-        setMeasuredDimension(w, ch + (int) (16 * dp));
+        setMeasuredDimension(w, h);
     }
 
     @Override
