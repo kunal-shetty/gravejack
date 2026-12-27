@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+        <meta name="theme-color" content="#2b2f55">
+        <title>Last Lantern</title>
+        <style>
+            :root {
+                --sky1: #2b2f55;
+                --sky2: #6b4a68;
+                --ink: #231d33;
+                --paper: #f6ead2;
+                --paper2: #e9d7b4;
+                --text: #f8efdf;
+                --soft: #cfc3d4;
+                --wax: #ffd98a;
+                --flame: #ff9466;
+                --panel: rgba(20, 16, 38, 0.5);
+                --line: rgba(248, 239, 223, 0.18);
+                --g: 0;
+                --disp:
+                    "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", Georgia,
+                    serif;
+                --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            }
+            body[data-w="1"] {
+                --sky1: #141a3c;
+                --sky2: #2f3b6e;
+            }
+            body[data-w="2"] {
+                --sky1: #17262d;
+                --sky2: #3d5a5a;
+            }
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                -webkit-tap-highlight-color: transparent;
+            }
+            html {
+                height: 100%;
+                overflow: hidden;
+                background: #2b2f55;
+            }
+            body {
+                position: fixed;
+                inset: 0;
+            }
+            body {
+                font: 15px/1.4 var(--ui);
+                color: var(--text);
+                background: linear-gradient(var(--sky1), var(--sky2));
+                overflow: hidden;
+                user-select: none;
+                -webkit-user-select: none;
+                touch-action: manipulation;
+            }
+            button {
+                font: inherit;
+                color: inherit;
+                border: 0;
+                background: none;
+                cursor: pointer;
+            }
+            button:focus-visible {
+                outline: 3px solid var(--wax);
+                outline-offset: 2px;
+            }
+            button:disabled {
+                cursor: default;
+            }
+            #app {
+                height: 100%;
+                height: 100dvh;
+                max-width: 560px;
+                margin: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                padding: calc(8px + env(safe-area-inset-top)) 12px
+                    calc(12px + env(safe-area-inset-bottom));
+                position: relative;
+            }
+            .top {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-height: 44px;
+                position: relative;
+                z-index: 2;
+            }
+            .top h1 {
+                font: 600 19px/1.15 var(--disp);
+                flex: 1;
+                min-width: 0;
+            }
+            .top h1 small {
+                display: block;
+                font: 13px/1.3 var(--ui);
+                color: var(--soft);
+            }
+            .coins {
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                font-size: 17px;
+            }
+            .coins i,
+            .pc i {
+                width: 13px;
+                height: 13px;
+                border-radius: 50%;
+                background: radial-gradient(circle at 35% 30%, #fff3c4, #f0b63c 70%);
+                display: inline-block;
+            }
+            .ib {
+                width: 44px;
+                height: 44px;
+                border-radius: 50%;
+                background: var(--panel);
+                font: 600 17px var(--ui);
+                flex: none;
+            }
+            .stage {
+                flex: 1;
+                min-height: 120px;
+                position: relative;
+                display: grid;
+                grid-template-columns: 1fr 124px 1fr;
+                align-items: center;
+                text-align: center;
+            }
+            .glow {
+                position: absolute;
+                left: 50%;
+                top: 50%;
+                width: 900px;
+                height: 900px;
+                margin: -450px;
+                border-radius: 50%;
+                pointer-events: none;
+                background: radial-gradient(
+                    circle,
+                    rgba(255, 226, 150, 0.95),
+                    rgba(255, 170, 84, 0.45) 22%,
+                    rgba(255, 140, 80, 0.13) 45%,
+                    transparent 66%
+                );
+                transform: scale(calc(0.2 + var(--g) * 0.85));
+                opacity: calc(0.45 + var(--g) * 0.5);
+                transition:
+                    transform 0.7s,
+                    opacity 0.7s;
+            }
+            .stage > svg {
+                height: min(100%, 230px);
+                max-width: 124px;
+                margin: auto;
+                position: relative;
+                display: block;
+            }
+            .fl {
+                transform-origin: 60px 112px;
+                animation: fl 1.7s infinite alternate ease-in-out;
+            }
+            @keyframes fl {
+                to {
+                    transform: scale(1.07, 0.92) skewX(2deg);
+                }
+            }
+            .num {
+                position: relative;
+                z-index: 1;
+            }
+            .num > span {
+                display: block;
+                font-size: 13px;
+                color: var(--soft);
+            }
+            .num b {
+                font: 600 25px/1.1 var(--disp);
+                font-variant-numeric: tabular-nums;
+            }
+            .charms {
+                display: grid;
+                grid-template-columns: repeat(5, 1fr);
+                gap: 6px;
+                position: relative;
+                z-index: 2;
+            }
+            .slot {
+                height: 68px;
+                border-radius: 12px;
+                border: 1px dashed var(--line);
+                position: relative;
+                padding: 3px;
+            }
+            .slot.on {
+                border: 0;
+                background: var(--panel);
+            }
+            .slot svg,
+            .item svg,
+            .big svg {
+                width: 100%;
+                height: 100%;
+                display: block;
+            }
+            .slot.zz {
+                opacity: 0.35;
+            }
+            .slot.cu,
+            .item.cu {
+                box-shadow: inset 0 0 0 2px #d9516b;
+            }
+            .slot.z svg {
+                filter: grayscale(1);
+            }
+            .item em {
+                font: 700 12px var(--ui);
+                color: #ff9fb0;
+            }
+            .pk {
+                width: 48px;
+                height: 48px;
+                border-radius: 12px;
+                border: 1px dashed var(--line);
+                margin: 8px auto 0;
+                display: block;
+                padding: 6px;
+            }
+            .pk.on {
+                border: 0;
+                background: var(--panel);
+                padding: 5px;
+            }
+            .pk svg {
+                width: 100%;
+                height: 100%;
+                max-width: none;
+                display: block;
+            }
+            .slot .n {
+                position: absolute;
+                right: 5px;
+                bottom: 2px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            .sky {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 13px;
+                min-height: 28px;
+                position: relative;
+                z-index: 2;
+            }
+            .moon {
+                display: flex;
+                gap: 5px;
+                flex: none;
+            }
+            .moon svg {
+                width: 20px;
+                height: 20px;
+                opacity: 0.35;
+            }
+            .moon svg.on {
+                opacity: 1;
+                filter: drop-shadow(0 0 5px #fff4cf);
+                transform: scale(1.2);
+            }
+            .sky p {
+                flex: 1;
+                line-height: 1.25;
+            }
+            .calc {
+                display: grid;
+                grid-template-columns: 1fr auto auto auto;
+                align-items: center;
+                gap: 8px;
+                background: var(--panel);
+                border-radius: 14px;
+                padding: 8px 8px 8px 14px;
+                position: relative;
+                z-index: 2;
+            }
+            .calc .nm {
+                position: relative;
+                font: 600 18px/1.15 var(--disp);
+            }
+            .calc .nm small {
+                display: block;
+                font: 13px var(--ui);
+                color: var(--soft);
+            }
+            .v {
+                min-width: 74px;
+                padding: 3px 9px;
+                border-radius: 9px;
+                color: var(--ink);
+                font: 700 21px/1.15 var(--ui);
+                font-variant-numeric: tabular-nums;
+                text-align: center;
+            }
+            .v small {
+                display: block;
+                font: 600 11px/1.1 var(--ui);
+            }
+            .v.w {
+                background: var(--wax);
+            }
+            .v.f {
+                background: var(--flame);
+            }
+            .hand {
+                display: flex;
+                justify-content: center;
+                padding: 30px 0 2px;
+                min-height: 136px;
+                position: relative;
+                z-index: 3;
+            }
+            .card {
+                width: 66px;
+                height: 98px;
+                flex: none;
+                border-radius: 9px;
+                background: linear-gradient(160deg, var(--paper), var(--paper2));
+                color: var(--c);
+                box-shadow: -2px 1px 6px rgba(15, 10, 30, 0.45);
+                position: relative;
+                text-align: left;
+                transition:
+                    transform 0.16s,
+                    opacity 0.2s,
+                    filter 0.2s;
+            }
+            .card .ix {
+                position: absolute;
+                left: 6px;
+                top: 4px;
+                width: 22px;
+                text-align: center;
+                font: 700 21px/1 var(--disp);
+                letter-spacing: -1px;
+            }
+            .card .ix svg {
+                width: 17px;
+                height: 17px;
+                display: block;
+                margin: 3px auto 0;
+            }
+            .card .mid {
+                position: absolute;
+                right: 7px;
+                bottom: 8px;
+                width: 32px;
+                height: 32px;
+                opacity: 0.9;
+            }
+            .card.sel {
+                transform: translateY(-22px);
+            }
+            .card.dim {
+                filter: brightness(0.6);
+            }
+            .card.hit {
+                transform: translateY(-32px) rotate(-3deg) scale(1.06);
+                filter: brightness(1.08);
+            }
+            .card.fog {
+                filter: grayscale(1) brightness(0.75);
+            }
+            .card.new {
+                animation: deal 0.3s backwards;
+            }
+            .card.gone {
+                transform: translateY(-190px) scale(0.3);
+                opacity: 0;
+                transition: 0.35s;
+            }
+            .card.out {
+                transform: translateY(130px) rotate(8deg);
+                opacity: 0;
+            }
+            @keyframes deal {
+                from {
+                    transform: translate(110px, 60px) rotate(20deg);
+                    opacity: 0;
+                }
+            }
+            .card .en {
+                position: absolute;
+                left: 4px;
+                bottom: 5px;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                font: 700 11px/24px var(--ui);
+                text-align: center;
+                color: var(--ink);
+                box-shadow: inset 0 0 0 1.5px rgba(35, 29, 51, 0.55);
+            }
+            .en.waxed {
+                background: var(--wax);
+            }
+            .en.flaring {
+                background: var(--flame);
+            }
+            .en.prism {
+                background: conic-gradient(#f7b1c4, #fbe59a, #a9e3c3, #a8c5f3, #f7b1c4);
+            }
+            .pop {
+                position: absolute;
+                left: 50%;
+                top: -24px;
+                transform: translateX(-50%);
+                white-space: nowrap;
+                padding: 2px 8px;
+                border-radius: 8px;
+                font: 700 14px/1.35 var(--ui);
+                color: var(--ink);
+                z-index: 9;
+                pointer-events: none;
+                animation: pop 0.7s forwards;
+            }
+            .slot .pop {
+                top: -14px;
+            }
+            @keyframes pop {
+                0% {
+                    transform: translate(-50%, 8px) scale(0.6);
+                }
+                25% {
+                    transform: translate(-50%, 0) scale(1.12);
+                }
+                80% {
+                    opacity: 1;
+                }
+                100% {
+                    opacity: 0;
+                    transform: translate(-50%, -10px);
+                }
+            }
+            .pop.w {
+                background: var(--wax);
+            }
+            .pop.f {
+                background: var(--flame);
+            }
+            .pop.x {
+                background: #fff;
+            }
+            .slot.hit svg {
+                animation: fly 0.35s;
+            }
+            @keyframes fly {
+                40% {
+                    transform: rotate(14deg) translateY(-5px);
+                }
+            }
+            .acts {
+                display: grid;
+                grid-template-columns: 1.5fr 76px 1.5fr;
+                gap: 8px;
+                position: relative;
+                z-index: 3;
+            }
+            .btn {
+                min-height: 52px;
+                border-radius: 14px;
+                font-weight: 700;
+                font-size: 16px;
+                line-height: 1.15;
+                padding: 6px 14px;
+                background: var(--panel);
+                box-shadow: inset 0 0 0 1px var(--line);
+            }
+            .btn small {
+                display: block;
+                font-weight: 500;
+                font-size: 13px;
+            }
+            .btn.p {
+                background: var(--wax);
+                color: var(--ink);
+                box-shadow: 0 3px 0 #b98533;
+            }
+            .btn.p:active {
+                transform: translateY(2px);
+                box-shadow: 0 1px 0 #b98533;
+            }
+            .btn:disabled {
+                opacity: 0.42;
+            }
+            .ov {
+                position: fixed;
+                inset: 0;
+                z-index: 20;
+                background: rgba(17, 13, 32, 0.72);
+                display: flex;
+                align-items: flex-end;
+                justify-content: center;
+            }
+            .sheet {
+                width: 100%;
+                max-width: 560px;
+                max-height: 92dvh;
+                overflow: auto;
+                background: #2d2747;
+                border-radius: 22px 22px 0 0;
+                padding: 20px 16px calc(18px + env(safe-area-inset-bottom));
+                animation: up 0.22s;
+            }
+            @keyframes up {
+                from {
+                    transform: translateY(40px);
+                    opacity: 0;
+                }
+            }
+            .sheet h2,
+            .shop h2 {
+                font: 600 24px/1.2 var(--disp);
+                margin-bottom: 6px;
+                text-wrap: balance;
+            }
+            .sheet h3 {
+                font: 600 17px var(--disp);
+                margin: 16px 0 4px;
+            }
+            .sheet p {
+                color: #e2d8e6;
+                margin-bottom: 8px;
+            }
+            .row {
+                display: flex;
+                gap: 8px;
+                margin-top: 14px;
+            }
+            .row .btn {
+                flex: 1;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                font-variant-numeric: tabular-nums;
+            }
+            td {
+                padding: 5px 0;
+                border-bottom: 1px solid var(--line);
+            }
+            td:not(:first-child) {
+                text-align: right;
+            }
+            .big {
+                width: 110px;
+                height: 92px;
+                margin: 0 auto 8px;
+            }
+            .pay {
+                list-style: none;
+                padding: 0;
+            }
+            .pay li {
+                display: flex;
+                justify-content: space-between;
+                padding: 7px 0;
+                border-bottom: 1px solid var(--line);
+            }
+            .pay li:last-child {
+                font-weight: 700;
+                border: 0;
+            }
+            .shop {
+                flex: 1;
+                min-height: 0;
+                overflow: auto;
+                position: relative;
+                z-index: 2;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .item {
+                display: grid;
+                grid-template-columns: 62px 1fr auto;
+                gap: 10px;
+                align-items: center;
+                background: var(--panel);
+                border-radius: 14px;
+                padding: 8px 10px;
+                text-align: left;
+            }
+            .item .art {
+                width: 62px;
+                height: 52px;
+            }
+            .item b {
+                font: 600 17px/1.2 var(--disp);
+                display: block;
+            }
+            .item span {
+                font-size: 14px;
+                line-height: 1.3;
+                display: block;
+                color: #e7deea;
+            }
+            .item.sold {
+                opacity: 0.35;
+            }
+            .pc {
+                min-width: 62px;
+                min-height: 44px;
+                border-radius: 11px;
+                background: var(--wax);
+                color: var(--ink);
+                font-weight: 700;
+                display: flex;
+                gap: 5px;
+                align-items: center;
+                justify-content: center;
+            }
+            .pc:disabled {
+                opacity: 0.4;
+            }
+            .pc i {
+                box-shadow: 0 0 0 1px #9a6d1e;
+            }
+            .pick {
+                display: grid;
+                grid-template-columns: repeat(4, 66px);
+                justify-content: space-evenly;
+                gap: 26px 6px;
+                padding: 26px 0 6px;
+            }
+            .title {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                text-align: center;
+                gap: 12px;
+                position: relative;
+                z-index: 2;
+            }
+            .title h1 {
+                font: 600 clamp(44px, 14vw, 68px)/1 var(--disp);
+                letter-spacing: -0.02em;
+            }
+            .title p {
+                max-width: 32ch;
+                color: #eadff0;
+                font-size: 16px;
+            }
+            .title .lan {
+                height: 230px;
+                position: relative;
+            }
+            .title .lan svg {
+                height: 100%;
+                position: relative;
+            }
+            .title .btn {
+                width: 240px;
+            }
+            .tm {
+                position: absolute;
+                width: 62px;
+                height: 50px;
+                animation: hov 3.5s infinite alternate ease-in-out;
+            }
+            @keyframes hov {
+                to {
+                    transform: translate(8px, -14px) rotate(9deg);
+                }
+            }
+            @media (max-height: 640px) {
+                .pk {
+                    width: 42px;
+                    height: 42px;
+                    margin-top: 3px;
+                }
+                .slot {
+                    height: 54px;
+                }
+                .stage {
+                    min-height: 92px;
+                }
+                .hand {
+                    min-height: 128px;
+                    padding-top: 26px;
+                }
+                .btn {
+                    min-height: 46px;
+                }
+                #app {
+                    gap: 5px;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                * {
+                    animation-duration: 0.01ms !important;
+                    transition-duration: 0.01ms !important;
+                }
+                .pop {
+                    animation: none !important;
+                }
+                .fl,
+                .tm {
+                    animation: none !important;
+                }
+            }
+        </style>
+    </head>
+    <body data-w="0">
+        <div id="app"></div><div id="ov"></div>
+
+        <script id="logic">
+            /* ---------- Game rules (no DOM in this block) ---------- */
+            const SUITS = ["Moon", "Ember", "Fern", "Berry"];
+            const RN = { 11: "J", 12: "Q", 13: "K", 14: "A" },
+                rn = (r) => RN[r] || String(r);
+            const HANDS = {
+                // name, wax, flame, wax per level, flame per level
+                five: ["Five of a Kind", 95, 8, 28, 2],
+                sflush: ["Straight Flush", 105, 8, 36, 3],
+                four: ["Four of a Kind", 52, 5, 22, 2],
+                full: ["Full House", 44, 4, 24, 2],
+                flush: ["Flush", 38, 4, 18, 2],
+                straight: ["Straight", 36, 4, 28, 2],
+                three: ["Three of a Kind", 24, 3, 16, 1],
+                two: ["Two Pair", 22, 2, 18, 1],
+                pair: ["Pair", 12, 2, 14, 1],
+                high: ["High Card", 6, 1, 10, 1],
+            };
+            const PHASES = [
+                ["New moon", "No effect"],
+                ["Waxing moon", "+20 wax"],
+                ["Full moon", "×1.5 flame"],
+                ["Waning moon", "+2 coins"],
+            ];
+            const WATCH = ["Dusk", "Midnight", "Storm"],
+                NIGHTS = 5;
+            const GOALS = [260, 850, 2800, 9000, 26000]; // Dusk goal for each night: the main difficulty dial
+            const ENDLESS = 3.2,
+                MIN_DECK = 42,
+                FUSE_COST = 8,
+                SLOTS = 5,
+                POCKETS = 2;
+            const has = {
+                pair: ["pair", "two", "three", "full", "four", "five"],
+                three: ["three", "full", "four", "five"],
+                straight: ["straight", "sflush"],
+                flush: ["flush", "sflush"],
+            };
+            const suitF = (s, n) => (c, x) => c.s === s && x.f(n),
+                suitW = (s, n) => (c, x) => c.s === s && x.w(n);
+            /* card: runs for each scored card. hand: runs once after the cards. cursed charms cannot be sold */
+            const CHARMS = {
+                stone: { n: "River Stone", c: 4, d: "+5 flame", hand: (x) => x.f(5) },
+                ring: {
+                    n: "Ember Ring",
+                    c: 5,
+                    d: "Each scored Ember card gives +3 flame",
+                    card: suitF(1, 3),
+                },
+                key: {
+                    n: "Moon Key",
+                    c: 5,
+                    d: "Each scored Moon card gives +3 flame",
+                    card: suitF(0, 3),
+                },
+                leaf: {
+                    n: "Pressed Fern",
+                    c: 5,
+                    d: "Each scored Fern card gives +30 wax",
+                    card: suitW(2, 30),
+                },
+                jam: {
+                    n: "Berry Jam",
+                    c: 5,
+                    d: "Each scored Berry card gives +30 wax",
+                    card: suitW(3, 30),
+                },
+                bells: {
+                    n: "Twin Bells",
+                    c: 4,
+                    d: "+9 flame if the hand contains a pair",
+                    hand: (x, t) => has.pair.includes(t) && x.f(9),
+                },
+                ladder: {
+                    n: "Rope Ladder",
+                    c: 5,
+                    d: "+90 wax and +6 flame if the hand contains a straight",
+                    hand: (x, t) => {
+                        if (has.straight.includes(t)) {
+                            x.w(90);
+                            x.f(6);
+                        }
+                    },
+                },
+                fan: {
+                    n: "Silk Fan",
+                    c: 7,
+                    d: "×2 flame if the hand contains a flush",
+                    hand: (x, t) => has.flush.includes(t) && x.x(2),
+                },
+                clover: {
+                    n: "Clover",
+                    c: 7,
+                    d: "×1.5 flame if the hand contains three of a kind",
+                    hand: (x, t) => has.three.includes(t) && x.x(1.5),
+                },
+                spool: {
+                    n: "Spare Thread",
+                    c: 5,
+                    d: "+4 flame for each swap you have left",
+                    hand: (x, t, G) => G.swaps && x.f(4 * G.swaps),
+                },
+                match: {
+                    n: "Burnt Match",
+                    c: 7,
+                    d: "×3 flame on the final play of a round",
+                    hand: (x, t, G) => G.plays === 1 && x.x(3),
+                },
+                dial: {
+                    n: "Moon Dial",
+                    c: 7,
+                    d: "×2 flame while the moon is full",
+                    hand: (x, t, G) => G.moon === 2 && x.x(2),
+                },
+                purse: {
+                    n: "Coin Purse",
+                    c: 6,
+                    d: "+2 flame for every 4 coins you hold",
+                    hand: (x, t, G) => G.coins > 3 && x.f(2 * Math.floor(G.coins / 4)),
+                },
+                acorn: {
+                    n: "Acorn",
+                    c: 5,
+                    d: "Each scored 2, 3, 4 or 5 gives +10 wax and +3 flame",
+                    card: (c, x) => {
+                        if (c.r < 6) {
+                            x.w(10);
+                            x.f(3);
+                        }
+                    },
+                },
+                crown: {
+                    n: "Paper Crown",
+                    c: 6,
+                    d: "Each scored J, Q or K gives +4 flame",
+                    card: (c, x) => c.r > 10 && c.r < 14 && x.f(4),
+                },
+                candle: {
+                    n: "Long Candle",
+                    c: 6,
+                    d: "Gains +1 flame every time you play a hand",
+                    grow: "flame",
+                    hand: (x, t, G, m) => m.k && x.f(m.k),
+                },
+                yarn: {
+                    n: "Yarn Ball",
+                    c: 6,
+                    d: "Gains +3 wax for every card you swap away",
+                    grow: "wax",
+                    hand: (x, t, G, m) => m.k && x.w(m.k),
+                },
+                button: {
+                    n: "Lone Button",
+                    c: 6,
+                    d: "×2 flame if you play 3 cards or fewer",
+                    hand: (x, t, G, m, cs) => cs.length < 4 && x.x(2),
+                },
+                brace: {
+                    n: "Bracelet",
+                    c: 5,
+                    d: "+3 flame for each charm you hold",
+                    hand: (x, t, G) => x.f(3 * G.charms.length),
+                },
+                whistle: {
+                    n: "Tin Whistle",
+                    c: 7,
+                    d: "The first scored card scores two more times",
+                },
+                mirror: {
+                    n: "Hand Mirror",
+                    c: 8,
+                    d: "Copies the scoring power of the charm to its right",
+                },
+                tooth: { n: "Gold Tooth", c: 5, d: "Earn 4 extra coins after each round" },
+                bag: { n: "Wide Satchel", c: 6, d: "+1 hand size" },
+                clock: { n: "Night Clock", c: 7, d: "+1 play each round" },
+                xbell: {
+                    n: "Cracked Bell",
+                    c: 5,
+                    curse: 1,
+                    d: "×3 flame, but one fewer play each round",
+                    hand: (x) => x.x(3),
+                },
+                xcoin: {
+                    n: "Rust Coin",
+                    c: 4,
+                    curse: 1,
+                    d: "×2.5 flame, but costs 4 coins after each round",
+                    hand: (x) => x.x(2.5),
+                },
+                xglass: {
+                    n: "Black Hourglass",
+                    c: 4,
+                    curse: 1,
+                    d: "+20 flame, but two fewer swaps each round",
+                    hand: (x) => x.f(20),
+                },
+                xchain: {
+                    n: "Iron Chain",
+                    c: 5,
+                    curse: 1,
+                    d: "×3 flame, but hand size drops by 2",
+                    hand: (x) => x.x(3),
+                },
+                xeye: {
+                    n: "Glass Eye",
+                    c: 4,
+                    curse: 1,
+                    d: "×2 flame, but the moon never helps you",
+                    hand: (x) => x.x(2),
+                },
+            };
+            const STORMS = {
+                fog: { n: "Fog", d: (G) => SUITS[G.stormS] + " cards score nothing" },
+                still: { n: "Still Air", d: () => "no swaps" },
+                damp: { n: "Damp Wick", d: () => "base wax and flame are halved" },
+                restless: { n: "Restless Dark", d: () => "each hand type works once" },
+                cloud: { n: "Heavy Cloud", d: () => "the moon has no effect" },
+                hail: { n: "Hail", d: () => "each play knocks away 2 cards" },
+                jinx: {
+                    n: "Jinx",
+                    d: (G) =>
+                        HANDS[
+                            G.watch === 2 && G.screen !== "shop" ? G.jinx : favourite(G)
+                        ][0] + " (your most played) scores half",
+                },
+                thief: { n: "Thief Wind", d: () => "your priciest charm is silenced" },
+                long: { n: "The Long Dark", d: () => "a random charm sleeps each play" },
+            };
+            const DUSTS = {
+                waxed: {
+                    n: "Wax Dust",
+                    c: 4,
+                    d: "Coat up to 2 cards: +40 wax when scored",
+                    max: 2,
+                },
+                flaring: {
+                    n: "Flare Dust",
+                    c: 4,
+                    d: "Coat up to 2 cards: +5 flame when scored",
+                    max: 2,
+                },
+                prism: {
+                    n: "Prism Dust",
+                    c: 5,
+                    d: "Coat 1 card: ×1.5 flame when scored",
+                    max: 1,
+                },
+                snuff: {
+                    n: "Snuffer",
+                    c: 4,
+                    d: `Remove up to 2 cards. Your deck can’t go below ${MIN_DECK}`,
+                    max: 2,
+                },
+                spore: {
+                    n: "Card Press",
+                    c: 5,
+                    d: "Add a copy of 1 card to your deck",
+                    max: 1,
+                },
+                dye: { n: "Suit Dye", c: 4, d: "", max: 3 },
+            };
+            const ITEMS = {
+                moonstone: { n: "Moonstone", c: 3, d: "Turn the moon full right now" },
+                breeze: {
+                    n: "Fresh Breeze",
+                    c: 3,
+                    d: "Shuffle your whole hand back and draw a new one",
+                },
+                spare: { n: "Spare Wick", c: 4, d: "+1 play this round" },
+                flask: { n: "Oil Flask", c: 3, d: "Your next hand gets +80 wax" },
+                spark: { n: "Spark", c: 4, d: "Your next hand gets ×1.5 flame" },
+                ink: {
+                    n: "Ink Drop",
+                    c: 3,
+                    d: "Selected cards (2 or 3) all take the suit of the leftmost one, for good",
+                },
+                calm: {
+                    n: "Storm Glass",
+                    c: 4,
+                    d: "Switch off every storm rule this round",
+                },
+            };
+            const rnd = (n) => Math.floor(Math.random() * n),
+                pickR = (a) => a[rnd(a.length)];
+            function shuffle(a) {
+                for (let i = a.length - 1; i > 0; i--) {
+                    const j = rnd(i + 1);
+                    [a[i], a[j]] = [a[j], a[i]];
+                }
+                return a;
+            }
+            const parts = (m) => (m.w ? [m, m.w] : [m]); // a fused charm carries a second charm in m.w
+            const count = (G, id) =>
+                    G.charms.reduce(
+                        (a, m) => a + parts(m).filter((p) => p.id === id).length,
+                        0,
+                    ),
+                own = (G, id) => count(G, id) > 0;
+            const costOf = (m) => parts(m).reduce((a, p) => a + CHARMS[p.id].c, 0),
+                cursed = (m) => parts(m).some((p) => CHARMS[p.id].curse);
+            const sellV = (m) => Math.floor(costOf(m) / 2);
+            const favourite = (G) =>
+                Object.keys(HANDS).reduce(
+                    (a, k) => ((G.cnt[k] || 0) > (G.cnt[a] || 0) ? k : a),
+                    "high",
+                );
+            function newRun() {
+                const G = {
+                    night: 1,
+                    watch: 0,
+                    coins: 4,
+                    deck: [],
+                    charms: [],
+                    pocket: [],
+                    lv: {},
+                    cnt: {},
+                    moon: 0,
+                    uid: 0,
+                    best: 0,
+                    bestName: "",
+                    sort: "rank",
+                    screen: "round",
+                    storms: [],
+                };
+                for (let s = 0; s < 4; s++)
+                    for (let r = 2; r < 15; r++) G.deck.push({ id: G.uid++, r, s, e: "" });
+                for (const k in HANDS) G.lv[k] = 1;
+                rollStorm(G);
+                startWatch(G);
+                return G;
+            }
+            function rollStorm(G) {
+                const n = G.night < 3 ? 1 : G.night <= NIGHTS ? 2 : 3,
+                    pool = shuffle(
+                        Object.keys(STORMS).filter(
+                            (k) => k !== "long" && !G.storms.includes(k),
+                        ),
+                    );
+                G.storms = G.night === NIGHTS ? ["long", pool[0]] : pool.slice(0, n);
+                G.stormS = rnd(4);
+            }
+            function goal(G) {
+                const n = G.night,
+                    v = n <= 5 ? GOALS[n - 1] : GOALS[4] * Math.pow(ENDLESS, n - 5),
+                    t = v * [1, 1.5, 2.1][G.watch],
+                    p = Math.pow(10, Math.max(1, Math.floor(Math.log10(t)) - 1));
+                return Math.round(t / p) * p;
+            }
+            const storm = (G, k) => G.watch === 2 && !G.calm && G.storms.includes(k);
+            const moonOff = (G) => storm(G, "cloud") || own(G, "xeye");
+            function startWatch(G) {
+                G.screen = "round";
+                G.calm = false;
+                G.score = 0;
+                G.goal = goal(G);
+                G.jinx = favourite(G);
+                G.bw = 0;
+                G.bx = 1;
+                G.used = [];
+                G.plays = 4 + count(G, "clock") - count(G, "xbell");
+                G.swaps = storm(G, "still") ? 0 : Math.max(0, 3 - 2 * count(G, "xglass"));
+                G.size = 8 + count(G, "bag") - 2 * count(G, "xchain");
+                G.draw = shuffle(G.deck.slice());
+                G.hand = [];
+                fill(G);
+                doze(G);
+            }
+            function doze(G) {
+                G.charms.forEach((m) => (m.z = false));
+                if (!G.charms.length) return;
+                if (storm(G, "thief"))
+                    G.charms.reduce((a, m) => (costOf(m) > costOf(a) ? m : a)).z = true;
+                if (storm(G, "long")) pickR(G.charms).z = true;
+            }
+            function fill(G) {
+                const got = [];
+                while (G.hand.length < G.size && G.draw.length) {
+                    const c = G.draw.pop();
+                    G.hand.push(c);
+                    got.push(c.id);
+                }
+                sortHand(G);
+                return got;
+            }
+            function sortHand(G) {
+                G.hand.sort((a, b) =>
+                    G.sort === "rank" ? b.r - a.r || a.s - b.s : a.s - b.s || b.r - a.r,
+                );
+            }
+            function classify(cs) {
+                const by = {};
+                cs.forEach((c) => (by[c.r] = by[c.r] || []).push(c));
+                const g = Object.values(by).sort(
+                        (a, b) => b.length - a.length || b[0].r - a[0].r,
+                    ),
+                    n = g.map((x) => x.length);
+                const fl = cs.length === 5 && cs.every((c) => c.s === cs[0].s),
+                    rs = [...new Set(cs.map((c) => c.r))].sort((a, b) => a - b);
+                const st =
+                    rs.length === 5 && (rs[4] - rs[0] === 4 || rs.join() === "2,3,4,5,14");
+                if (n[0] === 5) return ["five", cs];
+                if (st && fl) return ["sflush", cs];
+                if (n[0] === 4) return ["four", g[0]];
+                if (n[0] === 3 && n[1] === 2) return ["full", cs];
+                if (fl) return ["flush", cs];
+                if (st) return ["straight", cs];
+                if (n[0] === 3) return ["three", g[0]];
+                if (n[0] === 2 && n[1] === 2)
+                    return ["two", cs.filter((c) => by[c.r].length === 2)];
+                if (n[0] === 2) return ["pair", g[0]];
+                return ["high", g[0]];
+            }
+            function base(G, t) {
+                const h = HANDS[t],
+                    l = G.lv[t] - 1;
+                let w = h[1] + h[3] * l,
+                    f = h[2] + h[4] * l;
+                if (storm(G, "damp")) {
+                    w = Math.ceil(w / 2);
+                    f = Math.ceil(f / 2);
+                }
+                return [w, f];
+            }
+            const pip = (c) => (c.r === 14 ? 11 : Math.min(10, c.r));
+            function powers(G, i) {
+                if (G.charms[i].z) return [];
+                let j = i;
+                while (G.charms[j] && G.charms[j].id === "mirror") j++;
+                const m = G.charms[j];
+                return m && !m.z ? parts(m) : [];
+            }
+            function scoreHand(G, cs) {
+                // pure: returns the steps, changes nothing
+                const [t, sc] = classify(cs);
+                let [w, f] = base(G, t),
+                    pol = 0;
+                const steps = [];
+                let who;
+                const say = (k, txt) => steps.push({ who, k, txt, w, f });
+                const x = {
+                    w: (n) => {
+                        w += n;
+                        say("w", "+" + n + " wax");
+                    },
+                    f: (n) => {
+                        f += n;
+                        say("f", "+" + n + " flame");
+                    },
+                    x: (n) => {
+                        f = Math.round(f * n * 10) / 10;
+                        say("x", "×" + n + " flame");
+                    },
+                };
+                const dead = storm(G, "restless") && G.used.includes(t);
+                if (dead) return { t, sc, steps, w: 0, f: 0, total: 0, pol, dead };
+                const live = G.charms.map((m, i) => powers(G, i)),
+                    order = cs.filter((c) => sc.includes(c)),
+                    echo = live.flat().filter((p) => p.id === "whistle").length * 2;
+                order.forEach((c, ci) => {
+                    if (storm(G, "fog") && c.s === G.stormS) {
+                        who = { c: c.id };
+                        say("n", "Fogged");
+                        return;
+                    }
+                    for (let rep = 0; rep < 1 + (ci === 0 ? echo : 0); rep++) {
+                        who = { c: c.id };
+                        x.w(pip(c) + (c.e === "waxed" ? 40 : 0));
+                        if (c.e === "flaring") x.f(5);
+                        if (c.e === "prism") x.x(1.5);
+                        live.forEach((ps, i) =>
+                            ps.forEach((p) => {
+                                const d = CHARMS[p.id];
+                                if (d.card) {
+                                    who = { m: i, c: c.id };
+                                    d.card(c, x);
+                                }
+                            }),
+                        );
+                    }
+                });
+                if (G.bw) {
+                    who = { p: 1 };
+                    x.w(G.bw);
+                }
+                live.forEach((ps, i) =>
+                    ps.forEach((p) => {
+                        const d = CHARMS[p.id];
+                        if (d.hand) {
+                            who = { m: i };
+                            d.hand(x, t, G, p, cs);
+                        }
+                    }),
+                );
+                if (G.bx > 1) {
+                    who = { p: 1 };
+                    x.x(G.bx);
+                }
+                who = { moon: 1 };
+                if (!moonOff(G)) {
+                    if (G.moon === 1) x.w(20);
+                    if (G.moon === 2) x.x(1.5);
+                    if (G.moon === 3) {
+                        pol = 2;
+                        say("n", "+2 coins");
+                    }
+                }
+                if (storm(G, "jinx") && t === G.jinx) {
+                    who = { p: 1 };
+                    x.x(0.5);
+                }
+                return { t, sc, steps, w, f, total: Math.round(w * f), pol, dead };
+            }
+            function commitPlay(G, cs) {
+                G.charms.forEach((m) =>
+                    parts(m).forEach((p) => {
+                        if (p.id === "candle" && !m.z) p.k++;
+                    }),
+                );
+                const r = scoreHand(G, cs);
+                G.score += r.total;
+                G.coins += r.pol;
+                G.plays--;
+                G.used.push(r.t);
+                G.cnt[r.t] = (G.cnt[r.t] || 0) + 1;
+                G.moon = (G.moon + 1) % 4;
+                G.bw = 0;
+                G.bx = 1;
+                if (r.total > G.best) {
+                    G.best = r.total;
+                    G.bestName = HANDS[r.t][0];
+                }
+                G.hand = G.hand.filter((c) => !cs.includes(c));
+                r.hail = [];
+                if (storm(G, "hail") && G.score < G.goal) {
+                    r.hail = shuffle(G.hand.slice())
+                        .slice(0, 2)
+                        .map((c) => c.id);
+                    G.hand = G.hand.filter((c) => !r.hail.includes(c.id));
+                }
+                return r;
+            }
+            function commitSwap(G, cs) {
+                G.swaps--;
+                G.moon = (G.moon + 1) % 4;
+                G.charms.forEach((m) =>
+                    parts(m).forEach((p) => {
+                        if (p.id === "yarn") p.k += 3 * cs.length;
+                    }),
+                );
+                G.hand = G.hand.filter((c) => !cs.includes(c));
+                return fill(G);
+            }
+            const canUse = (G, id, cs) =>
+                id === "ink"
+                    ? cs.length > 1 && cs.length < 4
+                    : id === "calm"
+                      ? G.watch === 2 && !G.calm
+                      : id === "moonstone"
+                        ? G.moon !== 2 && !moonOff(G)
+                        : id === "flask"
+                          ? !G.bw
+                          : id === "spark"
+                            ? G.bx === 1
+                            : true;
+            function useItem(G, i, cs) {
+                const id = G.pocket.splice(i, 1)[0];
+                let fresh = [];
+                if (id === "moonstone") G.moon = 2;
+                if (id === "spare") G.plays++;
+                if (id === "flask") G.bw = 80;
+                if (id === "spark") G.bx = 1.5;
+                if (id === "breeze") {
+                    G.draw = shuffle(G.draw.concat(G.hand));
+                    G.hand = [];
+                    fresh = fill(G);
+                }
+                if (id === "ink") {
+                    const s = cs[0].s,
+                        ids = cs.map((c) => c.id);
+                    G.deck.concat(G.hand).forEach((c) => {
+                        if (ids.includes(c.id)) c.s = s;
+                    });
+                    sortHand(G);
+                }
+                if (id === "calm") {
+                    if (storm(G, "still"))
+                        G.swaps = Math.max(0, 3 - 2 * count(G, "xglass"));
+                    G.calm = true;
+                    doze(G);
+                }
+                return fresh;
+            }
+            function payout(G) {
+                const l = [[WATCH[G.watch] + " survived", [4, 5, 7][G.watch]]];
+                if (G.plays) l.push(["Unused plays", G.plays]);
+                const i = Math.min(5, Math.floor(G.coins / 5));
+                if (i) l.push(["Interest, 1 per 5 coins held", i]);
+                if (own(G, "tooth")) l.push(["Gold Tooth", 4 * count(G, "tooth")]);
+                if (own(G, "xcoin")) l.push(["Rust Coin", -4 * count(G, "xcoin")]);
+                return l;
+            }
+            function openShop(G) {
+                payout(G).forEach((p) => (G.coins += p[1]));
+                G.coins = Math.max(0, G.coins);
+                G.charms.forEach((m) => (m.z = false));
+                G.screen = "shop";
+                G.reroll = 3;
+                G.fused = false;
+                stock(G);
+                G.watch++;
+                if (G.watch > 2) {
+                    G.watch = 0;
+                    G.night++;
+                    rollStorm(G);
+                }
+            }
+            function stock(G) {
+                const ids = shuffle(Object.keys(CHARMS).filter((k) => !own(G, k))),
+                    good = ids.filter((k) => !CHARMS[k].curse),
+                    bad = ids.filter((k) => CHARMS[k].curse);
+                G.stock = [0, 1, 2]
+                    .map(
+                        (i) => (i === 2 && Math.random() < 0.45 && bad.pop()) || good.pop(),
+                    )
+                    .filter(Boolean)
+                    .map((id) => ({ t: "charm", id, c: CHARMS[id].c }));
+                G.stock.push({ t: "item", id: pickR(Object.keys(ITEMS)) });
+                G.stock[G.stock.length - 1].c = ITEMS[G.stock[G.stock.length - 1].id].c;
+                G.stock.push({
+                    t: "wick",
+                    id: pickR(Object.keys(HANDS).filter((k) => k !== "five")),
+                    c: 3,
+                });
+                const d = pickR(
+                    Object.keys(DUSTS).filter(
+                        (k) => k !== "snuff" || G.deck.length >= MIN_DECK + 2,
+                    ),
+                );
+                G.stock.push({ t: "dust", id: d, s: rnd(4), c: DUSTS[d].c });
+            }
+            function applyDust(G, it, ids) {
+                const cs = G.deck.filter((c) => ids.includes(c.id));
+                if (it.id === "snuff") G.deck = G.deck.filter((c) => !ids.includes(c.id));
+                else if (it.id === "spore")
+                    cs.forEach((c) => G.deck.push({ ...c, id: G.uid++ }));
+                else if (it.id === "dye") cs.forEach((c) => (c.s = it.s));
+                else cs.forEach((c) => (c.e = it.id));
+            }
+            const fusable = (m) => !m.w && m.id !== "mirror";
+            function fuse(G, i, j) {
+                const a = G.charms[Math.min(i, j)],
+                    b = G.charms[Math.max(i, j)];
+                a.w = { id: b.id, k: b.k };
+                G.charms.splice(Math.max(i, j), 1);
+                G.coins -= FUSE_COST;
+                G.fused = true;
+                return a;
+            }
+        </script>
+
+        <script>
+/* ---------- Interface ---------- */
+const $=q=>document.querySelector(q), app=$('#app'), ov=$('#ov');
+let G=null, sel=new Set(), busy=false, opt={fast:false,mute:false}, best=0;
+const KEY='last-lantern-v1';
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const store=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+opt=load(KEY+'-opt')||opt; best=load(KEY+'-best')||0;
+const fmt=n=>n>=1e7?n.toExponential(2).replace('e+','e'):(Math.round(n*10)/10).toLocaleString('en-US');
+const wait=ms=>new Promise(r=>setTimeout(r,opt.fast?ms*.4:ms));
+const COL=['#3a4aa0','#c23f1a','#2b7440','#8f2a6c'];
+const ICON=['<path d="M15 2a10 10 0 1 0 7 15A9 9 0 0 1 15 2z"/>',
+ '<path d="M12 1c1 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 2-6 2-10z"/>',
+ '<path d="M21 2C9 2 3 8 4 17l-2 4 2 1 2-3c9 1 15-5 15-17zM7 16c3-5 6-7 10-10-3 5-6 8-10 10z"/>',
+ '<path d="M11 1h2l1 5h-4z"/><circle cx="7.5" cy="11" r="5"/><circle cx="16.5" cy="11" r="5"/><circle cx="12" cy="18" r="5"/>'];
+const icon=(s,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[s]}</svg>`;
+const ART={
+ stone:'<path d="M10 42q2-22 24-22 20 0 21 20 0 11-22 11T10 42z" fill="#9aa7b8"/><path d="M20 34q8-9 20-6" fill="none" stroke="#e4ebf2"/>',
+ ring:'<circle cx="32" cy="38" r="16" fill="none" stroke="#231d33" stroke-width="9"/><circle cx="32" cy="38" r="16" fill="none" stroke="#e8b13f" stroke-width="5"/><path d="M32 6c3 7 9 8 9 14a9 9 0 0 1-18 0c0-6 6-7 9-14z" fill="#ff7a3d"/>',
+ key:'<path d="M29 30h6v8h11v6H35v5h8v6h-8v4h-6z" fill="#b9c4f4"/><circle cx="32" cy="20" r="13" fill="#6f82d6"/><path d="M34 12a8 8 0 1 0 5 13 8 8 0 0 1-5-13z" fill="#fff4cf"/>',
+ leaf:'<path d="M54 8C24 8 8 24 14 48c26 4 40-14 40-40z" fill="#5fae6c"/><path d="M8 56Q26 34 44 18M22 41l-3-13M22 41l14 1M32 30l-1-11M32 30l12 0" fill="none"/>',
+ jam:'<rect x="14" y="20" width="36" height="36" rx="8" fill="#b13f86"/><rect x="17" y="9" width="30" height="11" rx="3" fill="#f6ead2"/><rect x="20" y="30" width="24" height="15" rx="2" fill="#f6ead2"/><circle cx="29" cy="37" r="3.5" fill="#8f2a6c"/><circle cx="36" cy="38" r="3.5" fill="#8f2a6c"/>',
+ bells:'<path d="M32 6L18 24M32 6l14 18" fill="none"/><path d="M8 46q4-3 4-12 0-10 7-10t7 10q0 9 4 12z" fill="#e8b13f"/><path d="M34 46q4-3 4-12 0-10 7-10t7 10q0 9 4 12z" fill="#f3cf72"/><circle cx="19" cy="50" r="3.5" fill="#8a5a22"/><circle cx="45" cy="50" r="3.5" fill="#8a5a22"/>',
+ ladder:'<g fill="none" stroke="#231d33" stroke-width="8"><path d="M20 6v52M44 6v52M16 18h32M16 32h32M16 46h32"/></g><path d="M20 6v52M44 6v52" stroke="#e0c08a" stroke-width="4"/><path d="M16 18h32M16 32h32M16 46h32" stroke="#a9713f" stroke-width="4"/>',
+ fan:'<path d="M32 56L6 26Q32-2 58 26z" fill="#c9527c"/><path d="M32 56L13 32q19-19 38 0z" fill="#f4b9c9"/><path d="M32 56L19 17M32 56V12M32 56l13-39" fill="none"/><circle cx="32" cy="55" r="4" fill="#e8b13f"/>',
+ clover:'<path d="M32 34q2 14 10 23" fill="none" stroke="#2f6b3c" stroke-width="5"/><path d="M32 32C18 24 20 8 29 9q3 1 3 4 0-3 3-4c9-1 11 15-3 23z" fill="#63b26a"/><path d="M32 32C18 40 5 32 10 24q2-3 5-1-2-3 1-5c8-4 18 4 16 14z" fill="#4b9a5d"/><path d="M32 32c14 8 27 0 22-8q-2-3-5-1 2-3-1-5c-8-4-18 4-16 14z" fill="#7cc77f"/>',
+ spool:'<rect x="18" y="16" width="28" height="34" fill="#4aa3b8"/><path d="M18 23l28 4M18 31l28 4M18 39l28 4" fill="none"/><rect x="12" y="8" width="40" height="9" rx="3" fill="#d9a566"/><rect x="12" y="48" width="40" height="9" rx="3" fill="#d9a566"/>',
+ match:'<path d="M14 58L38 24l5 4-24 33z" fill="#ecd0a0"/><path d="M27 40l11-16 5 4-11 16z" fill="#4a3c3c"/><circle cx="42" cy="21" r="8" fill="#a8323f"/><path d="M42 3q7 6 3 12-8-2-3-12z" fill="#ffb35c"/>',
+ dial:'<circle cx="32" cy="32" r="25" fill="#8a94c9"/><circle cx="32" cy="32" r="18" fill="#2f3b6e"/><circle cx="32" cy="32" r="9" fill="#fff4cf"/><path d="M32 7v7M32 50v7M7 32h7M50 32h7" fill="none"/>',
+ purse:'<path d="M20 22Q6 34 10 48q3 9 22 9t22-9q4-14-10-26z" fill="#a9713f"/><path d="M18 14q14 8 28 0l-3 9H21z" fill="#c98f55"/><circle cx="32" cy="40" r="8" fill="#f3c74f"/>',
+ acorn:'<path d="M14 28q2 22 18 31 16-9 18-31z" fill="#d6934a"/><path d="M8 28q3-15 24-15t24 15q-24 7-48 0z" fill="#7d5633"/><path d="M32 13q0-6 5-8" fill="none" stroke-width="4"/>',
+ crown:'<path d="M8 50L6 18l14 13L32 10l12 21 14-13-2 32z" fill="#f3e3b8"/><path d="M8 42h48" fill="none"/><circle cx="32" cy="33" r="4" fill="#c23f1a"/><circle cx="17" cy="37" r="3" fill="#3a4aa0"/><circle cx="47" cy="37" r="3" fill="#2b7440"/>',
+ candle:'<rect x="25" y="20" width="14" height="34" fill="#f6ead2"/><path d="M25 26q4 8 7 0t7 3v-9H25z" fill="#e9d7b4"/><path d="M32 3c2 6 6 7 6 11a6 6 0 0 1-12 0c0-4 4-5 6-11z" fill="#ff9a4d"/><path d="M12 52h40l-5 8H17z" fill="#8a94a6"/>',
+ yarn:'<circle cx="31" cy="30" r="23" fill="#7fa98a"/><path d="M12 20q20 2 34 28M20 11q22 6 32 26M9 33q14 0 24 19M44 12Q24 20 14 45" fill="none"/><path d="M46 49q6 9 14 4" fill="none" stroke="#7fa98a" stroke-width="4"/>',
+ button:'<circle cx="32" cy="32" r="24" fill="#5573a8"/><circle cx="32" cy="32" r="17" fill="#7f9bcb"/><g fill="#231d33"><circle cx="26" cy="26" r="3"/><circle cx="38" cy="26" r="3"/><circle cx="26" cy="38" r="3"/><circle cx="38" cy="38" r="3"/></g>',
+ brace:'<ellipse cx="32" cy="27" rx="24" ry="17" fill="none" stroke="#e8b13f" stroke-width="4"/><circle cx="14" cy="40" r="6" fill="#c9527c"/><circle cx="26" cy="46" r="6" fill="#4aa3b8"/><circle cx="39" cy="46" r="6" fill="#63b26a"/><circle cx="51" cy="40" r="6" fill="#ff9466"/>',
+ whistle:'<path d="M6 22h34v9q16 2 16 14 0 12-14 12-13 0-13-15v-6H6z" fill="#a7b5cc"/><circle cx="42" cy="44" r="6" fill="#231d33"/><rect x="20" y="22" width="9" height="6" fill="#231d33"/><path d="M12 13l-3-6M22 12V5M32 13l3-6" fill="none" stroke="#fff4cf"/>',
+ mirror:'<rect x="28" y="40" width="8" height="20" rx="3" fill="#a9713f"/><ellipse cx="32" cy="24" rx="18" ry="20" fill="#c98f55"/><ellipse cx="32" cy="24" rx="12" ry="14" fill="#d5eef5"/><path d="M26 26l9-11M30 32l9-11" fill="none" stroke="#fff"/>',
+ tooth:'<path d="M12 18q2-11 12-9 8 3 16 0 10-2 12 9 0 10-5 16-2 22-8 22-5 0-7-15-2 15-7 15-6 0-8-22-5-6-5-16z" fill="#f3c74f"/><path d="M19 18q2-4 6-3" fill="none" stroke="#fff6d8"/>',
+ bag:'<path d="M20 22V12q12-8 24 0v10" fill="none" stroke-width="4"/><rect x="6" y="20" width="52" height="36" rx="6" fill="#8b6bb0"/><path d="M6 26q26 24 52 0v-6H6z" fill="#b48ad0"/><rect x="27" y="34" width="10" height="9" rx="2" fill="#f3c74f"/>',
+ clock:'<circle cx="32" cy="34" r="23" fill="#3f4a78"/><circle cx="32" cy="34" r="17" fill="#f6ead2"/><path d="M32 23v11l8 5" fill="none" stroke-width="3.5"/><circle cx="14" cy="11" r="6" fill="#e8b13f"/><circle cx="50" cy="11" r="6" fill="#e8b13f"/>',
+ xbell:'<path d="M10 48q7-5 7-20 0-18 15-18t15 18q0 15 7 20z" fill="#8a6f3a"/><path d="M36 48l-6-9 7-6-6-9" fill="none" stroke-width="3.5"/><circle cx="32" cy="54" r="5" fill="#4a3c3c"/>',
+ xcoin:'<circle cx="32" cy="32" r="24" fill="#a4532a"/><circle cx="32" cy="32" r="17" fill="#c9743f"/><path d="M25 25l14 14M39 25L25 39" stroke-width="4"/><circle cx="49" cy="42" r="6" fill="#6d8f6f"/>',
+ xglass:'<path d="M17 12h30q0 14-11 20 11 6 11 20H17q0-14 11-20-11-6-11-20z" fill="#6b6192"/><path d="M22 50q10-12 20 0z" fill="#d9516b"/><path d="M31 32h2v14h-2z" fill="#d9516b"/><rect x="12" y="5" width="40" height="8" rx="2" fill="#3a3350"/><rect x="12" y="51" width="40" height="8" rx="2" fill="#3a3350"/>',
+ xchain:'<g fill="none" stroke="#231d33" stroke-width="10"><rect x="9" y="8" width="20" height="26" rx="10"/><rect x="35" y="30" width="20" height="26" rx="10"/><path d="M22 22l20 20"/></g><g fill="none" stroke="#8d93a3" stroke-width="5"><rect x="9" y="8" width="20" height="26" rx="10"/><rect x="35" y="30" width="20" height="26" rx="10"/><path d="M22 22l20 20"/></g>',
+ xeye:'<circle cx="32" cy="32" r="23" fill="#f1ece4"/><circle cx="32" cy="32" r="12" fill="#5a8f63"/><circle cx="32" cy="32" r="6" fill="#231d33"/><path d="M12 24q6 2 8 6M52 40q-6-1-8-5M28 11q1 5-1 8" fill="none" stroke="#c23f3f"/>'};
+const wrapI=(h,c='')=>`<svg viewBox="0 0 64 64" class="${c}" aria-hidden="true"><g stroke="#231d33" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${h}</g></svg>`;
+const charmSVG=m=>typeof m==='string'?wrapI(ART[m]):m.w?wrapI(`<g transform="translate(-1 -1) scale(.66)">${ART[m.id]}</g><g transform="translate(23 23) scale(.66)">${ART[m.w.id]}</g>`):wrapI(ART[m.id]);
+const PA={moonstone:'<path d="M14 26L26 10h14l12 16-20 30z" fill="#c9d3ff"/><path d="M14 26h38M26 10l6 46 8-46" fill="none"/>',
+ breeze:'<g fill="none" stroke="#bfe6ea" stroke-width="5"><path d="M6 24h32q9-1 8-8-3-7-10-3M6 36h44q9 1 7 9-4 7-11 2M6 48h22"/></g>',
+ spare:'<path d="M20 58q-8-14 2-24t2-24M32 58q-6-14 2-24t0-26M44 58q-6-14 2-24t-4-24" fill="none" stroke="#f6ead2" stroke-width="6"/><rect x="12" y="34" width="38" height="9" rx="4" fill="#c23f1a"/>',flask:'<path d="M25 8h14v14l13 26q2 9-7 9H19q-9 0-7-9l13-26z" fill="#d9e6ea"/><path d="M18 38h28l6 11q1 8-7 8H19q-8 0-7-8z" fill="#ffd98a"/>',
+ spark:'<path d="M37 4L14 36h14l-4 24 26-34H34z" fill="#ff9466"/>',ink:'<path d="M32 5q20 24 20 36a20 18 0 0 1-40 0q0-12 20-36z" fill="#4a55a8"/><path d="M22 42q1 8 8 9" fill="none" stroke="#c9d3ff"/>',
+ calm:'<path d="M12 40a20 22 0 0 1 40 0z" fill="#bfe6ea"/><path d="M34 22l-8 11h7l-3 8" fill="none" stroke="#c23f1a" stroke-width="3"/><rect x="9" y="40" width="46" height="14" rx="4" fill="#7d5633"/>'};
+const itemSVG=id=>wrapI(PA[id]);
+const LANTERN=`<svg viewBox="0 0 120 180" aria-hidden="true"><path d="M36 34a24 26 0 0 1 48 0" fill="none" stroke="#3a2c36" stroke-width="5"/>
+<path d="M46 30h28l12 20H34z" fill="#4b3742"/><rect x="30" y="50" width="60" height="8" rx="3" fill="#6d4f51"/>
+<path d="M36 58h48l8 78H28z" fill="#ffe9b0" fill-opacity=".28" stroke="#6d4f51" stroke-width="4"/>
+<g class="fl"><path d="M60 66c4 14 17 20 17 33a17 17 0 0 1-34 0c0-12 13-19 17-33z" fill="#ff9a4d"/><path d="M60 84c2 8 9 11 9 18a9 9 0 0 1-18 0c0-7 7-10 9-18z" fill="#fff3c0"/></g>
+<rect x="49" y="116" width="22" height="18" rx="3" fill="#f6ead2"/><path d="M60 58v76" stroke="#6d4f51" stroke-width="2" opacity=".35"/><path d="M24 136h72l6 16H18z" fill="#4b3742"/><rect x="14" y="152" width="92" height="8" rx="4" fill="#6d4f51"/></svg>`;
+const MOONP=['<circle cx="12" cy="12" r="9" fill="none" stroke="#f8efdf" stroke-width="2"/>','<circle cx="12" cy="12" r="9" fill="none" stroke="#f8efdf" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="#f8efdf"/>',
+ '<circle cx="12" cy="12" r="10" fill="#fff4cf"/>','<circle cx="12" cy="12" r="9" fill="none" stroke="#f8efdf" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="#f8efdf"/>'];
+/* sound: small synthesized tones, nothing loaded */
+let ac;function tone(f,d=.09,type='triangle',v=.07){if(opt.mute)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+ o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch(e){}}
+const chord=a=>a.forEach((f,i)=>setTimeout(()=>tone(f,.35),i*90));
+
+const EN={waxed:['+40','+40 wax'],flaring:['+5','+5 flame'],prism:['×1.5','×1.5 flame']};
+function cardHTML(c,cls='',st=''){const fog=G.screen==='round'&&storm(G,'fog')&&c.s===G.stormS;
+ return `<button class="card ${cls} ${fog?'fog':''}" data-c="${c.id}" aria-pressed="${sel.has(c.id)}" aria-label="${rn(c.r)} of ${SUITS[c.s]}${c.e?', '+EN[c.e][1]:''}" style="--c:${COL[c.s]};${st}"><span class="ix">${rn(c.r)}${icon(c.s)}</span>${icon(c.s,'mid')}${c.e?`<span class="en ${c.e}" style="${c.e==='prism'?'font-size:9px':''}">${EN[c.e][0]}</span>`:''}</button>`}
+const nameOf=m=>parts(m).map(p=>CHARMS[p.id].n).join(' + '), descOf=m=>parts(m).map(p=>CHARMS[p.id].d).join('. ');
+const pocketBtn=i=>G.pocket[i]?`<button class="pk on" data-pk="${i}" aria-label="${ITEMS[G.pocket[i]].n}: ${ITEMS[G.pocket[i]].d}">${itemSVG(G.pocket[i])}</button>`:'<div class="pk"></div>';
+function charmRow(){let h='';for(let i=0;i<5;i++){const m=G.charms[i];
+ h+=m?`<button class="slot on ${m.z?'zz z':''} ${cursed(m)?'cu':''}" data-charm="${i}" aria-label="${nameOf(m)}: ${descOf(m)}">${charmSVG(m)}${parts(m).some(p=>CHARMS[p.id].grow)?`<span class="n">+${parts(m).filter(p=>CHARMS[p.id].grow).map(p=>p.k).join(' +')}</span>`:''}</button>`:'<div class="slot"></div>'}
+ return `<div class="charms">${h}</div>`}
+const head=(t,s)=>`<div class="top"><h1>${t}<small>${s}</small></h1><span class="coins" aria-label="${G.coins} coins"><i></i><span id="pol">${G.coins}</span></span><button class="ib" data-a="help" aria-label="Rules and hand values">?</button><button class="ib" data-a="menu" aria-label="Menu">☰</button></div>`;
+const nightName=()=>`Night ${G.night}${G.night<=NIGHTS?' of '+NIGHTS:''}`;
+const stormText=()=>G.storms.map(k=>STORMS[k].n+': '+STORMS[k].d(G));
+
+function setGlow(){document.documentElement.style.setProperty('--g',G&&G.screen==='round'?Math.min(1,G.score/G.goal):.2)}
+function render(fresh=[]){
+ document.body.dataset.w=G?G.watch:0;
+ if(!G)return title();
+ store(KEY,G.over?null:G);
+ if(G.screen==='shop')return shop();
+ app.innerHTML=head(WATCH[G.watch],nightName())+
+ `<div class="stage"><div class="glow"></div><div class="num"><span>Goal</span><b>${fmt(G.goal)}</b>${pocketBtn(0)}</div>${LANTERN}<div class="num"><span>Light</span><b id="score">${fmt(G.score)}</b>${pocketBtn(1)}</div></div>`+
+ charmRow()+`<div class="sky"><div class="moon">${PHASES.map((p,i)=>`<svg viewBox="0 0 24 24" class="${i===G.moon?'on':''}" aria-hidden="true">${MOONP[i]}</svg>`).join('')}</div><p id="skyt"></p></div>
+ <div class="calc"><div class="nm" id="nm"></div><div class="v w"><small>wax</small><span id="cw">0</span></div><b>×</b><div class="v f"><small>flame</small><span id="cf">0</span></div></div>
+ <div class="hand" id="hand"></div>
+ <div class="acts"><button class="btn p" data-a="play">Play hand<small>${G.plays} left</small></button><button class="btn" data-a="sort" style="padding:4px">Sort<small>${G.sort==='rank'?'by suit':'by rank'}</small></button><button class="btn" data-a="swap">Swap<small>${G.swaps} left</small></button></div>`;
+ const n=G.hand.length,W=app.clientWidth-24,lap=n>1?Math.min(6,(W-66)/(n-1)-66):0;
+ $('#hand').innerHTML=G.hand.map((c,i)=>cardHTML(c,(sel.has(c.id)?'sel ':'')+(fresh.includes(c.id)?'new':''),`margin-left:${i?lap:0}px;animation-delay:${fresh.indexOf(c.id)*45}ms`)).join('');
+ setGlow();preview()}
+function chosen(){return G.hand.filter(c=>sel.has(c.id))}
+function preview(){const cs=chosen(),nm=$('#nm');let w=0,f=0;
+ const mp=moonOff(G)?'The moon has no effect':PHASES[G.moon][0]+': '+PHASES[G.moon][1].toLowerCase();
+ $('#skyt').innerHTML=mp+(G.watch===2?(G.calm?'<br>Storm rules are off':stormText().map(x=>`<br><b>${x}</b>`).join('')):'');
+ const buff=(G.bw?', +80 wax ready':'')+(G.bx>1?', ×1.5 ready':'');
+ if(cs.length){const [t]=classify(cs);[w,f]=base(G,t);const dead=storm(G,'restless')&&G.used.includes(t);nm.innerHTML=HANDS[t][0]+`<small>${dead?'Already used, scores 0':'Level '+G.lv[t]+buff}</small>`;if(dead)w=f=0}
+ else nm.innerHTML='Pick 1 to 5 cards<small>'+(buff?buff.slice(2):'Play or swap them')+'</small>';
+ $('#cw').textContent=fmt(w);$('#cf').textContent=fmt(f);
+ $('[data-a=play]').disabled=busy||!cs.length;$('[data-a=swap]').disabled=busy||!cs.length||!G.swaps}
+function pop(el,k,txt){if(!el)return;const p=document.createElement('span');p.className='pop '+(k==='n'?'x':k);p.textContent=txt;el.append(p);setTimeout(()=>p.remove(),700)}
+function bump(el,c,ms=200){if(!el)return;el.classList.add(c);setTimeout(()=>el.classList.remove(c),ms)}
+
+async function play(){
+ const cs=chosen();if(busy||!cs.length)return;busy=true;const before=G.score,r=commitPlay(G,cs);
+ store(KEY,null);
+ document.querySelectorAll('.acts button').forEach(b=>b.disabled=true);
+ document.querySelectorAll('.card').forEach(e=>{if(!sel.has(+e.dataset.c))e.classList.add('dim')});
+ if(!r.dead){const [w,f]=base(G,r.t);$('#cw').textContent=fmt(w);$('#cf').textContent=fmt(f)}
+ await wait(260);let i=0;const speed=Math.max(.4,Math.min(1,12/Math.max(1,r.steps.length)));
+ for(const s of r.steps){const ce=s.who.c!=null&&$(`.card[data-c="${s.who.c}"]`),me=s.who.m!=null&&$(`[data-charm="${s.who.m}"]`);
+  if(ce)bump(ce,'hit');if(me)bump(me,'hit',350);
+  pop(me||ce||(s.who.p?$('.calc .nm'):$('.moon')),s.k,s.txt);$('#cw').textContent=fmt(s.w);$('#cf').textContent=fmt(s.f);
+  if(s.k!=='n')tone(300*Math.pow(1.059,Math.min(30,i++))*(s.k==='x'?1.5:1),.12,s.k==='x'?'square':'triangle',s.k==='x'?.035:.07);
+  await wait(310*speed)}
+ $('#nm').innerHTML=`${r.dead?'No light':'+'+fmt(r.total)+' light'}<small>${HANDS[r.t][0]}</small>`;
+ document.querySelectorAll('.card.sel').forEach(e=>e.classList.add('gone'));r.hail.forEach(id=>$(`.card[data-c="${id}"]`).classList.add('out'));
+ setGlow();$('#pol').textContent=G.coins;
+ for(let k=1;k<=12;k++){$('#score').textContent=fmt(Math.round(before+(G.score-before)*k/12));await wait(35)}
+ await wait(420);sel.clear();
+ if(G.score>=G.goal){busy=false;chord([392,494,587,784]);return won()}
+ if(!G.plays){busy=false;return lost()}
+ const fresh=fill(G);doze(G);busy=false;if(!G.hand.length)return lost();render(fresh)}
+async function swap(){const cs=chosen();if(busy||!cs.length||!G.swaps)return;busy=true;tone(220,.12);
+ document.querySelectorAll('.card.sel').forEach(e=>e.classList.add('out'));await wait(200);const f=commitSwap(G,cs);sel.clear();busy=false;render(f)}
+
+function sheet(h){ov.innerHTML=`<div class="ov"><div class="sheet" role="dialog" aria-modal="true">${h}</div></div>`;const b=ov.querySelector('button');if(b)b.focus({preventScroll:true})}
+const close=()=>ov.innerHTML='';
+function keepBest(){if(G.best>best){best=G.best;store(KEY+'-best',best)}}
+function won(){keepBest();G.screen='won';store(KEY,G);
+ const final=G.night===NIGHTS&&G.watch===2&&!G.cleared, l=payout(G),sum=l.reduce((a,b)=>a+b[1],0);
+ sheet(`${final?`<h2>Dawn. You kept the lantern lit.</h2><p>All ${NIGHTS} nights survived. Your brightest hand was a ${G.bestName} worth ${fmt(G.best)} light.</p>`:`<h2>${WATCH[G.watch]} survived</h2>`}
+ <ul class="pay">${l.map(p=>`<li><span>${p[0]}</span><span>${p[1]<0?'−'+-p[1]:'+'+p[1]}</span></li>`).join('')}<li><span>Coins earned</span><span>${sum<0?'−'+-sum:'+'+sum}</span></li></ul>
+ <div class="row">${final?'<button class="btn" data-a="new">New run</button>':''}<button class="btn p" data-a="toshop">${final?'Keep going, endless':'Go to the night market'}</button></div>`)}
+function lost(){keepBest();G.over=true;store(KEY,null);tone(150,.7,'sawtooth',.04);
+ sheet(`<h2>The lantern went out</h2><p>You reached ${WATCH[G.watch]} on night ${G.night} and were ${fmt(G.goal-G.score)} light short.</p>
+ <p>${G.best?`Brightest hand: ${G.bestName}, ${fmt(G.best)} light. `:''}Best ever: ${fmt(best)}.</p><div class="row"><button class="btn" data-a="title">Title screen</button><button class="btn p" data-a="new">New run</button></div>`)}
+
+const WICK='<svg viewBox="0 0 62 52"><rect x="22" y="24" width="18" height="26" rx="3" fill="#f6ead2"/><path d="M31 4c2 7 8 9 8 14a8 8 0 0 1-16 0c0-5 6-7 8-14z" fill="#ff9a4d"/><path d="M22 30q5 6 9 0t9 2v-5a3 3 0 0 0-3-3H25a3 3 0 0 0-3 3z" fill="#ffd98a"/></svg>';
+const JAR=c=>`<svg viewBox="0 0 62 52"><path d="M20 14h22v5q8 5 8 15 0 14-12 14H24q-12 0-12-14 0-10 8-15z" fill="#f8efdf" opacity=".28"/><path d="M13 32q9-5 18 0t18-1q2 17-11 17H24q-12 0-11-16z" fill="${c}"/><rect x="18" y="6" width="26" height="9" rx="3" fill="#a97c50"/></svg>`;
+function itemInfo(it){if(it.t==='charm')return[CHARMS[it.id].n,CHARMS[it.id].d,charmSVG(it.id)];
+ if(it.t==='item')return[ITEMS[it.id].n,ITEMS[it.id].d,itemSVG(it.id)];
+ if(it.t==='wick'){const h=HANDS[it.id];return[h[0]+' Wick',`Level up ${h[0]}: +${h[3]} wax, +${h[4]} flame`,WICK]}
+ const d=DUSTS[it.id];return[d.n,it.id==='dye'?`Turn up to 3 cards into ${SUITS[it.s]}`:d.d,JAR({waxed:'#ffd98a',flaring:'#ff9466',prism:'#b9a5e8',snuff:'#7a7288',spore:'#a3cf86',dye:COL[it.s]}[it.id])]}
+function shop(){setGlow();const full=G.charms.length>=SLOTS,pf=G.pocket.length>=POCKETS;
+ app.innerHTML=head('Night market',`Next: ${WATCH[G.watch]}, ${nightName().toLowerCase()}, goal ${fmt(goal(G))}`)+charmRow()+
+ `<div class="shop">${G.stock.map((it,i)=>{const [n,d,a]=itemInfo(it);return `<div class="item ${it.sold?'sold':''} ${it.t==='charm'&&CHARMS[it.id].curse?'cu':''}"><div class="art">${a}</div><div><b>${n}</b>${it.t==='charm'&&CHARMS[it.id].curse?'<em>Cursed, can’t be sold</em>':it.t==='item'?'<em style="color:var(--wax)">Pocket item</em>':''}<span>${d}</span></div>
+ <button class="pc" data-buy="${i}" aria-label="${it.sold?'Sold':'Buy '+n+' for '+it.c+' coins'}" ${it.sold||G.coins<it.c||(it.t==='charm'&&full)||(it.t==='item'&&pf)?'disabled':''}>${it.sold?'Sold':'<i></i>'+it.c}</button></div>`}).join('')}
+ <p style="font-size:14px;color:var(--soft);padding:2px 4px">${full?'Your charm slots are full. Tap one to sell or fuse it.':'Tap a charm above to move, sell or fuse it. Charms score from left to right.'}<br>Pockets: ${G.pocket.map(k=>ITEMS[k].n).join(', ')||'empty'}${pf?' (full)':''}.<br>This night’s storm. ${stormText().join('. ')}.</p></div>
+ <div class="acts" style="grid-template-columns:1fr 1.6fr"><button class="btn" data-a="reroll" ${G.coins<G.reroll?'disabled':''}>Restock<small>${G.reroll} coins</small></button><button class="btn p" data-a="next">Start ${WATCH[G.watch]}</button></div>`}
+let pk=null;
+function buy(i){const it=G.stock[i];if(!it||it.sold||G.coins<it.c)return;
+ if(it.t==='dust'){pk={i,cards:shuffle(G.deck.slice()).slice(0,8).sort((a,b)=>b.r-a.r).map(c=>c.id)};G.coins-=it.c;it.sold=true;sel.clear();tone(520);render();return pickSheet()}
+ if(it.t==='charm'){if(G.charms.length>=5)return;G.charms.push({id:it.id,k:0})}else if(it.t==='item'){if(G.pocket.length>=POCKETS)return;G.pocket.push(it.id)}else G.lv[it.id]++;
+ G.coins-=it.c;it.sold=true;chord([523,659]);render()}
+function pickSheet(){const it=G.stock[pk.i],[n,d]=itemInfo(it);
+ sheet(`<h2>${n}</h2><p>${d}.</p><div class="pick">${pk.cards.map(id=>cardHTML(G.deck.find(c=>c.id===id),sel.has(id)?'sel':'')).join('')}</div><div class="row"><button class="btn p" data-a="dust" ${sel.size?'':'disabled'}>Use on ${sel.size||'your'} card${sel.size===1?'':'s'}</button></div>`)}
+function charmSheet(i){const m=G.charms[i],inShop=G.screen==='shop',cu=cursed(m),others=G.charms.filter((o,j)=>j!==i&&fusable(o));
+ const no=!fusable(m)?(m.w?'Already fused':'Can’t be fused'):!others.length?'Needs another charm':G.fused?'Once per market':G.coins<FUSE_COST?FUSE_COST+' coins needed':'';
+ sheet(`<div class="big">${charmSVG(m)}</div><h2>${nameOf(m)}</h2>${parts(m).map(p=>`<p>${CHARMS[p.id].d}.${CHARMS[p.id].grow?` Now at +${p.k} ${CHARMS[p.id].grow}.`:''}</p>`).join('')}${cu?'<p style="color:#ff9fb0">Cursed. It can’t be sold.</p>':''}${m.z?'<p>Silenced by the storm for this play.</p>':''}
+ <div class="row"><button class="btn" data-mv="${i},-1" ${i?'':'disabled'}>Move left</button><button class="btn" data-mv="${i},1" ${i<G.charms.length-1?'':'disabled'}>Move right</button></div>
+ <div class="row"><button class="btn" data-sell="${i}" ${cu?'disabled':''}>${cu?'Can’t sell':'Sell for '+sellV(m)}</button>${inShop?`<button class="btn" data-fuse="${i}" ${no?'disabled':''}>Fuse<small>${no||FUSE_COST+' coins'}</small></button>`:''}</div>
+ <div class="row"><button class="btn p" data-a="close">Done</button></div>`)}
+function fuseSheet(i){sheet(`<h2>Fuse ${CHARMS[G.charms[i].id].n} with</h2><p>Both powers share one slot. This can’t be undone, and a fused charm can’t be fused again.</p>
+ ${G.charms.map((o,j)=>j===i||!fusable(o)?'':`<div class="item" style="margin-bottom:8px"><div class="art">${charmSVG(o)}</div><div><b>${nameOf(o)}</b><span>${descOf(o)}</span></div><button class="pc" data-fz="${i},${j}" aria-label="Fuse with ${nameOf(o)}">Fuse</button></div>`).join('')}<div class="row"><button class="btn" data-a="close">Cancel</button></div>`)}
+function pocketSheet(i){const id=G.pocket[i],ok=canUse(G,id,chosen());
+ sheet(`<div class="big">${itemSVG(id)}</div><h2>${ITEMS[id].n}</h2><p>${ITEMS[id].d}.</p>${ok?'':`<p>${{ink:'Select 2 or 3 cards first.',calm:'Save it for a storm round.',moonstone:'The moon is already full, or can’t help you right now.'}[id]||'One is already waiting for your next hand.'}</p>`}<div class="row"><button class="btn" data-a="close">Keep it</button><button class="btn p" data-use="${i}" ${ok?'':'disabled'}>Use it</button></div>`)}
+function help(){sheet(`<h2>How to play</h2><p>Each watch has a light goal. Play poker hands to reach it before you run out of plays. Light is wax times flame.</p>
+ <p><b>Swap</b> throws away chosen cards and draws new ones. <b>Charms</b> from the night market add power to every hand. You can hold 5.</p>
+ <p><b>Pocket items</b> are single use. Tap one during a round. <b>Fusing</b> puts two charms in one slot for ${FUSE_COST} coins, once per market. <b>Cursed</b> charms are strong, have a cost and can’t be sold.</p>
+ <p><b>The moon</b> moves one step after every play and every swap, so you can use a swap to reach the full moon. ${PHASES.slice(1).map(p=>p[0]+' '+p[1]).join(', ')}.</p>
+ <p>Every third watch is a <b>storm</b> with its own rule, and two rules from night 3. Survive ${NIGHTS} nights to win.</p>
+ <h3>Hands</h3><table>${Object.keys(HANDS).map(k=>{const h=HANDS[k],l=G?G.lv[k]:1;return `<tr><td>${h[0]}</td><td>Lv ${l}</td><td>${h[1]+h[3]*(l-1)} × ${h[2]+h[4]*(l-1)}</td></tr>`}).join('')}</table>
+ <p style="margin-top:8px">2 to 10 are worth their number, J, Q and K are 10, A is 11. Only cards that form the hand score.</p><div class="row"><button class="btn p" data-a="close">Got it</button></div>`)}
+function menu(){sheet(`<h2>Menu</h2><div class="row"><button class="btn" data-a="fast">Scoring speed<small>${opt.fast?'Fast':'Normal'}</small></button><button class="btn" data-a="mute">Sound<small>${opt.mute?'Off':'On'}</small></button></div>
+ <div class="row"><button class="btn" data-a="new">Restart run</button><button class="btn" data-a="title">Title screen</button></div><div class="row"><button class="btn p" data-a="close">Back to the game</button></div>`)}
+function title(){const s=load(KEY);setGlow();document.documentElement.style.setProperty('--g',.55);
+ app.innerHTML=`<div class="title"><div class="lan"><div class="glow"></div>${LANTERN}<div class="tm" style="left:-58px;top:20px">${charmSVG('key')}</div><div class="tm" style="right:-60px;top:62px;animation-delay:-1.4s">${charmSVG('clover')}</div><div class="tm" style="left:-48px;bottom:14px;animation-delay:-2.2s">${charmSVG('bells')}</div></div>
+ <h1>Last Lantern</h1><p>Play poker hands to feed the lantern. Collect charms, fuse them, risk the cursed ones. Outlast ${NIGHTS} nights.</p>${s?'<button class="btn p" data-a="cont">Continue run</button>':''}<button class="btn ${s?'':'p'}" data-a="new">New run</button><button class="btn" data-a="help">How to play</button>${best?`<p>Brightest hand: ${fmt(best)}</p>`:''}</div>`}
+const ACT={play,swap,help,menu,close,
+ sort(){if(busy)return;G.sort=G.sort==='rank'?'suit':'rank';sortHand(G);render()},
+ new(){close();sel.clear();G=newRun();render(G.hand.map(c=>c.id))},
+ title(){close();sel.clear();G=null;render()},
+ cont(){G=load(KEY);if(!G)return render();if(G.screen==='won'){G.screen='round';render();won()}else render()},
+ toshop(){close();if(G.night===NIGHTS&&G.watch===2)G.cleared=true;openShop(G);render()},
+ next(){sel.clear();startWatch(G);render(G.hand.map(c=>c.id))},
+ reroll(){if(G.coins<G.reroll)return;G.coins-=G.reroll++;stock(G);tone(330);render()},
+ dust(){applyDust(G,G.stock[pk.i],[...sel]);sel.clear();pk=null;close();chord([440,660,880]);render()},
+ fast(){opt.fast=!opt.fast;store(KEY+'-opt',opt);menu()},mute(){opt.mute=!opt.mute;store(KEY+'-opt',opt);menu()}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');
+ if(!b){if(e.target.classList.contains('ov')&&ov.querySelector('[data-a=close]'))close();return}
+ if(b.disabled||busy)return;const d=b.dataset;
+ if(d.a)return ACT[d.a]();
+ if(d.c){const id=+d.c,max=pk?DUSTS[G.stock[pk.i].id].max:5;
+  if(sel.has(id))sel.delete(id);else if(sel.size<max)sel.add(id);else return;tone(sel.has(id)?440:350,.05);
+  if(pk)return pickSheet();b.classList.toggle('sel',sel.has(id));b.setAttribute('aria-pressed',sel.has(id));return preview()}
+ if(d.charm)return charmSheet(+d.charm);
+ if(d.buy)return buy(+d.buy);
+ if(d.pk)return pocketSheet(+d.pk);
+ if(d.use){const cs=chosen(),f=useItem(G,+d.use,cs);if(cs.length&&f.length)sel.clear();close();chord([587,740,988]);return render(f)}
+ if(d.fuse)return fuseSheet(+d.fuse);
+ if(d.fz){const [i,j]=d.fz.split(',').map(Number),m=fuse(G,i,j);chord([392,523,659,1047]);render();return charmSheet(G.charms.indexOf(m))}
+ if(d.sell){const i=+d.sell;G.coins+=sellV(G.charms[i]);G.charms.splice(i,1);close();tone(260);return render()}
+ if(d.mv){const [i,s]=d.mv.split(',').map(Number),j=i+s;[G.charms[i],G.charms[j]]=[G.charms[j],G.charms[i]];render();charmSheet(j)}});
+addEventListener('resize',()=>{if(G&&!busy&&G.screen==='round')render()});
+render();
+</script>
+    </body>
+</html>
