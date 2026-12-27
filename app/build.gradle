@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.gravejack.game'
+    compileSdk {
+        version = release(36)
+    }
+    defaultConfig {
+        applicationId "com.gravejack.game"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "0.1"
+    }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxParallelForks = 3
+            maxHeapSize = '1g'
+            testLogging.showStandardStreams = true
+            // Robolectric can't load its files from a user folder with a space in the name
+            def home = rootProject.file('.gradle/robolectric')
+            doFirst { home.mkdirs() }
+            systemProperty 'user.home', rootProject.file('.gradle/robolectric').path
+            systemProperty 'java.io.tmpdir', rootProject.file('.gradle/robolectric').path
+            if (System.getProperty('runs')) systemProperty 'runs', System.getProperty('runs')
+            systemProperty 'shots', rootProject.file('build/shots').path
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    testImplementation 'org.json:json:20240303'
+}
