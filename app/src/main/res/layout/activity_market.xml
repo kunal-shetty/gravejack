@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.gravejack.game.view.NightView android:id="@+id/night" android:layout_width="match_parent" android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <include layout="@layout/head" />
+
+        <LinearLayout android:id="@+id/charms" android:layout_width="match_parent" android:layout_height="64dp" android:layout_marginTop="8dp" android:orientation="horizontal" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="10dp"
+            android:layout_weight="1">
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+                <LinearLayout android:id="@+id/stock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+
+                <TextView android:id="@+id/notes" style="@style/Label" android:padding="4dp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+
+            <com.gravejack.game.view.LiveButton android:id="@+id/restock" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="64dp" android:layout_marginEnd="6dp" android:layout_weight="1" />
+
+            <com.gravejack.game.view.LiveButton android:id="@+id/start" style="@style/PixelButton.Primary" android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1.6" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout android:id="@+id/overlay" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="noHideDescendants" />
+</FrameLayout>
