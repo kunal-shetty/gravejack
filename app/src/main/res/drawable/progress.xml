@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@android:id/background" android:drawable="@drawable/slot" />
-    <item android:id="@android:id/progress" android:bottom="3dp" android:left="3dp" android:right="3dp" android:top="3dp">
-        <clip><shape><solid android:color="@color/violet_edge" /></shape></clip>
-    </item>
-</layer-list>
