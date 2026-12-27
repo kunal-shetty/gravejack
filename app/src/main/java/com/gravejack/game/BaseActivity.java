@@ -1,0 +1,253 @@
+package com.gravejack.game;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Insets;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.gravejack.game.rules.Charm;
+import com.gravejack.game.rules.Game;
+import com.gravejack.game.rules.HandType;
+import com.gravejack.game.rules.StormType;
+import com.gravejack.game.view.CharmView;
+import com.gravejack.game.view.Fx;
+import com.gravejack.game.view.SpriteView;
+import com.gravejack.game.view.StageView;
+
+import java.util.Locale;
+import java.util.Random;
+
+/** Shared pieces of the three screens: edge-to-edge layout, header, relic row, menus and saving. */
+abstract class BaseActivity extends Activity {
+    private static final float MAX_FONT_SCALE = 1.15f;
+    Store store;
+    Sfx sfx;
+    Game game;
+    float dp;
+    private Dialog open;
+
+    /** The round has to fit on one screen, so very large system text is capped here. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        if (base.getResources().getConfiguration().fontScale <= MAX_FONT_SCALE) return;
+        Configuration c = new Configuration();
+        c.fontScale = MAX_FONT_SCALE;
+        applyOverrideConfiguration(c);
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        store = new Store(this);
+        sfx = Sfx.get(this);
+        dp = getResources().getDisplayMetrics().density;
+    }
+
+    /** Sets the layout and keeps its content clear of system bars and cutouts. */
+    void content(int layout) {
+        setContentView(layout);
+        View content = findViewById(R.id.content);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        else content.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        int side = (int) (12 * dp), edge = (int) (8 * dp);
+        content.setPadding(side, edge, side, edge);
+        content.setOnApplyWindowInsetsListener((v, in) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(side + i.left, edge + i.top, side + i.right, edge + i.bottom);
+            } else {
+                v.setPadding(side + in.getSystemWindowInsetLeft(), edge + in.getSystemWindowInsetTop(), side + in.getSystemWindowInsetRight(), edge + in.getSystemWindowInsetBottom());
+            }
+            return in;
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        close();
+        super.onDestroy();
+    }
+
+    void close() {
+        if (open != null) open.dismiss();
+        open = null;
+    }
+
+    void show(Sheet s, boolean cancelable) {
+        close();
+        open = s.show(cancelable);
+    }
+
+    boolean sheetOpen() {
+        return open != null && open.isShowing();
+    }
+
+    void go(Class<?> screen) {
+        startActivity(new Intent(this, screen));
+        if (!(this instanceof TitleActivity)) finish();
+    }
+
+    void begin(Game g) {
+        store.start(g);
+        go(GameActivity.class);
+    }
+
+    void header(String title, String subtitle) {
+        text(R.id.title, title);
+        text(R.id.subtitle, subtitle);
+        TextView coins = findViewById(R.id.coins);
+        coins.setText(String.valueOf(game.coins));
+        coins.setContentDescription(game.coins + " coins");
+        findViewById(R.id.help).setOnClickListener(v -> help());
+        findViewById(R.id.menu).setOnClickListener(v -> menu());
+    }
+
+    void spinCoin() {
+        ((SpriteView) findViewById(R.id.coin)).play(Fx.COIN, true, null);
+    }
+
+    void text(int id, CharSequence s) {
+        ((TextView) findViewById(id)).setText(s);
+    }
+
+    /** Fills the relic row and calls back with the tapped slot. */
+    void charmRow(java.util.function.IntConsumer onTap) {
+        LinearLayout row = findViewById(R.id.charms);
+        row.removeAllViews();
+        for (int i = 0; i < Math.max(game.charmSlots(), game.charms.size()); i++) {
+            CharmView v = new CharmView(this, null);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            if (i > 0) p.setMarginStart((int) (6 * dp));
+            row.addView(v, p);
+            if (i >= game.charms.size()) {
+                v.clear("Empty relic slot");
+                continue;
+            }
+            Charm c = game.charms.get(i);
+            v.show(c);
+            int slot = i;
+            v.setOnClickListener(x -> onTap.accept(slot));
+        }
+    }
+
+    /** Where the middle of a view sits inside the overlay. */
+    float[] centre(View v) {
+        int[] a = new int[2], b = new int[2];
+        v.getLocationInWindow(a);
+        overlay().getLocationInWindow(b);
+        return new float[]{a[0] - b[0] + v.getWidth() / 2f, a[1] - b[1] + v.getHeight() / 2f};
+    }
+
+    FrameLayout overlay() {
+        return findViewById(R.id.overlay);
+    }
+
+    void effect(Fx fx, View on, int widthDp) {
+        float[] c = centre(on);
+        fx.playAt(overlay(), c[0], c[1], (int) (widthDp * dp));
+    }
+
+    /** Plays an effect at a spot inside the graveyard scene. */
+    void effect(Fx fx, int[] spot, int widthDp) {
+        StageView stage = findViewById(R.id.stage);
+        float[] c = centre(stage), s = stage.spot(spot);
+        fx.playAt(overlay(), c[0] - stage.getWidth() / 2f + s[0], c[1] - stage.getHeight() / 2f + s[1], (int) (widthDp * dp));
+    }
+
+    static void enable(View v, boolean on) {
+        v.setEnabled(on);
+        v.setAlpha(on ? 1 : 0.45f);
+    }
+
+    /** A button label with a smaller second line. */
+    static CharSequence twoLines(String top, String bottom) {
+        SpannableString s = new SpannableString(top + "\n" + bottom);
+        s.setSpan(new RelativeSizeSpan(0.76f), top.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(0xFFCFC5E6), top.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    static String number(double n) {
+        if (n >= 1e7) return String.format(Locale.US, "%.2e", n).replace("e+0", "e").replace("e+", "e");
+        return n == Math.rint(n) ? String.format(Locale.US, "%,d", (long) n) : String.format(Locale.US, "%,.1f", n);
+    }
+
+    static String signed(int n) {
+        return n < 0 ? "−" + -n : "+" + n;
+    }
+
+    String nightName() {
+        return "Night " + game.night + (game.night <= Game.NIGHTS ? " of " + Game.NIGHTS : ", endless") + (game.tier > 1 ? " · Tier " + game.tier : "");
+    }
+
+    String reaperRules() {
+        StringBuilder s = new StringBuilder();
+        for (StormType t : game.storms) s.append(s.length() == 0 ? "" : "\n").append(t.label).append(": ").append(t.describe(game));
+        return s.toString();
+    }
+
+    Sheet charmSheet(int slot) {
+        Charm c = game.charms.get(slot);
+        CharmView art = new CharmView(this, null);
+        art.show(c);
+        Sheet s = new Sheet(this, c.label()).view(art, (int) (96 * dp), (int) (96 * dp));
+        for (Charm p : c.parts())
+            s.text(p.type.text + "." + (p.type.growthUnit() == null ? "" : " Now at +" + p.growth + " " + p.type.growthUnit() + "."));
+        if (c.cursed()) s.text("Cursed. It can’t be sold.", R.color.blood, 19);
+        if (c.asleep) s.text("Asleep for this play because of a Reaper’s rule.", R.color.soft, 19);
+        return s;
+    }
+
+    void help() {
+        Sheet s = new Sheet(this, "How to play")
+                .text("Play poker hands of 1 to 5 cards. Each hand earns souls: bones × curse. Pay what you owe before you run out of plays.")
+                .text("Swap throws away chosen cards and draws new ones. Relics add power to every hand and work from left to right.")
+                .text("The moon moves one step after every play and every swap. A waxing moon gives +20 bones, a full moon ×1.5 curse and a waning moon +2 coins.")
+                .text("Pocket items are used once, during a round. Fusing puts two relics in one slot, once per market. Cursed relics are strong, have a cost and can’t be sold.")
+                .text("The Reaper plays the third round of each night, with rules of his own. Survive " + Game.NIGHTS + " nights to win.")
+                .text("Hands", R.color.gold, 24);
+        for (HandType h : HandType.values()) {
+            int l = game == null ? 1 : game.level(h);
+            s.line(h.label + "  lv " + l, h.bonesAt(l) + " × " + h.curseAt(l));
+        }
+        s.text("Number cards are worth their number, J, Q and K are 10 and an ace is 11. Only cards that form the hand score.", R.color.soft, 17);
+        show(s.button("Got it", true, null), true);
+    }
+
+    void menu() {
+        show(new Sheet(this, "Menu")
+                .button(twoLines("Scoring speed", store.flag("fast") ? "Fast" : "Normal"), false, () -> {
+                    store.flag("fast", !store.flag("fast"));
+                    menu();
+                })
+                .button(twoLines("Sound", sfx.muted ? "Off" : "On"), false, () -> {
+                    sfx.muted = !sfx.muted;
+                    store.flag("muted", sfx.muted);
+                    menu();
+                })
+                .row()
+                .button(twoLines("Intro", store.flag(SplashActivity.NO_INTRO) ? "Off" : "On"), false, () -> {
+                    store.flag(SplashActivity.NO_INTRO, !store.flag(SplashActivity.NO_INTRO));
+                    menu();
+                })
+                .row()
+                .button("Restart run", false, () -> show(new Sheet(this, "Restart this run?").text("Your current run will be lost.")
+                        .button("Keep playing", false, null).button("Restart", true, () -> begin(Game.newRun(new Random(), game.tier))), true))
+                .button("Title screen", false, this::finish)
+                .row().button("Back to the game", true, null), true);
+    }
+}
