@@ -38,7 +38,6 @@ import android.graphics.drawable.BitmapDrawable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
 
 /** A round of cards. */
 public class GameActivity extends BaseActivity {
@@ -475,7 +474,7 @@ public class GameActivity extends BaseActivity {
                 .text("You reached " + Game.WATCHES[game.watch] + " on night " + game.night + " and were " + number(game.goal - game.score) + " souls short.")
                 .text((game.best > 0 ? "Best hand: " + game.bestType.label + ", " + number(game.best) + " souls. " : "") + "Best ever: " + number(store.best()) + ".", R.color.soft, 19)
                 .button("Title screen", false, this::finish)
-                .button("New run", true, () -> begin(Game.newRun(new Random(), game.tier))), false);
+                .button("New run", true, () -> begin(Game.newRun(Store.freshSeed(), game.tier))), false);
     }
 
     // ---- Small animations ----
