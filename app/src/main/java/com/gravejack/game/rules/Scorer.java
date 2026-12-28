@@ -8,6 +8,15 @@ public final class Scorer {
     private Scorer() {}
 
     public static ScoreResult score(Game g, List<Card> played) {
+        return score(g, played, true);
+    }
+
+    /** What a hand would pay, without the steps to get there. Much quicker when comparing many hands. */
+    public static long worth(Game g, List<Card> played) {
+        return score(g, played, false).total;
+    }
+
+    private static ScoreResult score(Game g, List<Card> played, boolean show) {
         HandEvaluator.Result hand = HandEvaluator.evaluate(played);
         ScoreResult r = new ScoreResult();
         r.type = hand.type;
@@ -16,7 +25,7 @@ public final class Scorer {
             r.dead = true;
             return r;
         }
-        Tally t = new Tally(g, hand.type, played, r.steps);
+        Tally t = new Tally(g, hand.type, played, show ? r.steps : null);
         t.bones = g.baseBones(hand.type);
         t.curse = g.baseCurse(hand.type);
 
