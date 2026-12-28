@@ -36,16 +36,18 @@
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:baselineAligned="false" android:orientation="horizontal">
 
-                    <com.gravejack.game.view.LiveButton android:id="@+id/resume" style="@style/PixelButton.Primary" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:layout_weight="1.5" android:text="@string/continue_run" />
+                    <com.gravejack.game.view.LiveButton android:id="@+id/resume" style="@style/PixelButton.Primary" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_marginEnd="8dp" android:layout_weight="1.5" android:minHeight="0dp" android:text="@string/continue_run" />
 
-                    <com.gravejack.game.view.LiveButton android:id="@+id/fresh" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/new_run" />
+                    <com.gravejack.game.view.LiveButton android:id="@+id/fresh" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_weight="1" android:minHeight="0dp" android:text="@string/new_run" />
                 </LinearLayout>
+
+                <com.gravejack.game.view.LiveButton android:id="@+id/daily" style="@style/PixelButton" android:layout_width="match_parent" android:layout_height="@dimen/action" android:layout_marginBottom="8dp" android:minHeight="0dp" android:text="@string/daily" />
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false" android:orientation="horizontal">
 
-                    <com.gravejack.game.view.LiveButton android:id="@+id/learn" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:layout_weight="1.5" android:text="@string/learn" />
+                    <com.gravejack.game.view.LiveButton android:id="@+id/learn" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_marginEnd="8dp" android:layout_weight="1.5" android:minHeight="0dp" android:text="@string/learn" />
 
-                    <com.gravejack.game.view.LiveButton android:id="@+id/credits" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/credits" />
+                    <com.gravejack.game.view.LiveButton android:id="@+id/credits" style="@style/PixelButton" android:layout_width="0dp" android:layout_height="@dimen/action" android:layout_weight="1" android:minHeight="0dp" android:text="@string/credits" />
                 </LinearLayout>
             </LinearLayout>
 
