@@ -3,12 +3,16 @@ package com.gravejack.game;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -16,10 +20,13 @@ import android.widget.Button;
 import com.gravejack.game.rules.Card;
 import com.gravejack.game.rules.Charm;
 import com.gravejack.game.rules.CharmType;
+import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.Game;
+import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.ItemType;
 import com.gravejack.game.rules.StormType;
 import com.gravejack.game.view.HandView;
+import com.gravejack.game.view.ShareCard;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -34,8 +41,10 @@ import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.time.Duration;
+import java.time.LocalDate;
 
 /** Drives the real screens and saves a picture of each one to build/shots. */
 @RunWith(RobolectricTestRunner.class)
@@ -206,6 +215,74 @@ public class ScreensTest {
         assertEquals(3, store.unlocked());
     }
 
+    @Test
+    public void dailyDealThenShare() throws Exception {
+        store.start(Game.newRun(9));
+        TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        idle(1500);
+        shot(t.getWindow().getDecorView(), "20-title-daily");
+        press(t, R.id.daily);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "21-daily");
+        tap(ShadowDialog.getLatestDialog(), "Play today’s deal\nYour one scored try");
+        assertEquals("the normal run is still there", Game.Mode.NORMAL, store.load(Store.RUN).mode);
+        String date = store.load().date;
+
+        GameActivity a = Robolectric.setupActivity(GameActivity.class);
+        idle(1500);
+        assertEquals(Game.Mode.DAILY, a.game.mode);
+        a.game.plays = 1;
+        hand(a).getChildAt(0).performClick();
+        press(a, R.id.play);
+        assertEquals("scored before the animation ends", a.game.souls, store.daily(date).souls);
+        idle(9000);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "22-daily-lost");
+        tap(ShadowDialog.getLatestDialog(), "Share");
+        Intent chooser = Shadows.shadowOf(a).getNextStartedActivity();
+        assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
+        Uri card = chooser.<Intent>getParcelableExtra(Intent.EXTRA_INTENT).getParcelableExtra(Intent.EXTRA_STREAM);
+        assertEquals("content://com.gravejack.game.cards/gravejack-daily.png", card.toString());
+        CardProvider provider = Robolectric.setupContentProvider(CardProvider.class, "com.gravejack.game.cards");
+        try (ParcelFileDescriptor file = provider.openFile(card, "r")) {
+            assertTrue(file.getStatSize() > 1000);
+        }
+        assertThrows(FileNotFoundException.class, () -> provider.openFile(card, "w"));
+        assertThrows(FileNotFoundException.class, () -> provider.openFile(Uri.parse("content://com.gravejack.game.cards/../shared_prefs/gravejack.xml"), "r"));
+
+        t = Robolectric.setupActivity(TitleActivity.class);
+        press(t, R.id.daily);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "23-daily-done");
+        assertNull("one scored try a day", find((ViewGroup) ShadowDialog.getLatestDialog().getWindow().getDecorView(), "Play today’s deal\nYour one scored try"));
+        long scored = store.daily(date).souls;
+        tap(ShadowDialog.getLatestDialog(), "Practise\nDoesn’t count");
+        Game practice = store.load();
+        practice.souls = 999999;
+        store.finish(practice);
+        assertEquals("practice never changes the score", scored, store.daily(date).souls);
+    }
+
+    /** A scored run from an earlier day keeps its own date, and starting today's settles it. */
+    @Test
+    public void dailyBelongsToItsStartDate() {
+        LocalDate before = LocalDate.now().minusDays(1);
+        Game old = Daily.start(before, true);
+        store.start(old);
+        old.souls = 321;
+        store.save(old);
+        TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        press(t, R.id.daily);
+        tap(ShadowDialog.getLatestDialog(), "Play today’s deal\nEnds the other run");
+        assertEquals(321, store.daily(before.toString()).souls);
+        assertNull(store.daily(LocalDate.now().toString()));
+        assertEquals(LocalDate.now().toString(), store.load().date);
+    }
+
+    @Test
+    public void shareCards() throws Exception {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        save(ShareCard.draw(c, new Daily.Result("2026-12-28", 48215, 12930, HandType.FULL, 3)), "24-card");
+        save(ShareCard.draw(c, new Daily.Result("2027-09-30", 123456789012L, 98765432109L, HandType.SFLUSH, 5)), "25-card-won");
+    }
+
     private static HandView hand(Activity a) {
         return a.findViewById(R.id.hand);
     }
@@ -261,6 +338,10 @@ public class ScreensTest {
         idle(20);
         Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(b));
+        save(b, name);
+    }
+
+    private static void save(Bitmap b, String name) throws Exception {
         File dir = new File(System.getProperty("shots"));
         dir.mkdirs();
         try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
