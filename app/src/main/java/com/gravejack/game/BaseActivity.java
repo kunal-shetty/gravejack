@@ -2,10 +2,12 @@ package com.gravejack.game;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableString;
@@ -24,6 +26,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.gravejack.game.rules.Charm;
+import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.StormType;
@@ -31,9 +34,12 @@ import com.gravejack.game.view.CharmView;
 import com.gravejack.game.view.DissolveView;
 import com.gravejack.game.view.Fx;
 import com.gravejack.game.view.LiveTextView;
+import com.gravejack.game.view.ShareCard;
 import com.gravejack.game.view.SpriteView;
 import com.gravejack.game.view.TableView;
 
+import java.io.IOException;
+import java.time.LocalDate;
 import java.util.Locale;
 
 /** Shared pieces of the three screens: edge-to-edge layout, header, relic row, menus and saving. */
@@ -238,7 +244,8 @@ abstract class BaseActivity extends Activity {
     }
 
     String nightName() {
-        return "Night " + game.night + (game.night <= Game.NIGHTS ? " of " + Game.NIGHTS : ", endless") + (game.tier > 1 ? " · Tier " + game.tier : "");
+        return "Night " + game.night + (game.night <= Game.NIGHTS ? " of " + Game.NIGHTS : ", endless") + (game.tier > 1 ? " · Tier " + game.tier : "")
+                + (game.mode == Game.Mode.DAILY ? " · Daily" : game.mode == Game.Mode.PRACTICE ? " · Practice" : "");
     }
 
     String reaperRules() {
@@ -257,6 +264,25 @@ abstract class BaseActivity extends Activity {
         if (c.cursed()) s.text("Cursed. It can’t be sold.", R.color.blood, 19);
         if (c.asleep) s.text("Asleep for this play because of a Reaper’s rule.", R.color.soft, 19);
         return s;
+    }
+
+    /** Another run of the same kind. A day's deal can only be tried again as practice. */
+    Game again() {
+        return game.daily() ? Daily.start(LocalDate.parse(game.date), false) : Game.newRun(Store.freshSeed(), game.tier);
+    }
+
+    /** Offers a picture of a daily result to other apps. */
+    void share(Daily.Result r) {
+        try {
+            Uri card = CardProvider.save(this, ShareCard.draw(this, r));
+            Intent send = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, card)
+                    .putExtra(Intent.EXTRA_TEXT, "Gravejack daily, " + Daily.name(r.date) + ": " + number(r.souls) + " souls")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(null, card)); // gives the share sheet its preview
+            startActivity(Intent.createChooser(send, "Share your daily"));
+        } catch (IOException e) {
+            show(new Sheet(this, "Couldn’t make the card").text("Your phone may be out of space.").button("Close", true, null), true);
+        }
     }
 
     void help() {
@@ -292,8 +318,10 @@ abstract class BaseActivity extends Activity {
                     menu();
                 })
                 .row()
-                .button("Restart run", false, () -> show(new Sheet(this, "Restart this run?").text("Your current run will be lost.")
-                        .button("Keep playing", false, null).button("Restart", true, () -> begin(Game.newRun(Store.freshSeed(), game.tier))), true))
+                .button("Restart run", false, () -> show(new Sheet(this, "Restart this run?")
+                        .text(game.mode == Game.Mode.DAILY ? "This ends your scored attempt at " + number(game.souls) + " souls. You can play the same deal again as practice."
+                                : "Your current run will be lost.")
+                        .button("Keep playing", false, null).button("Restart", true, () -> begin(again())), true))
                 .button("Title screen", false, this::finish)
                 .row().button("Back to the game", true, null), true);
     }
