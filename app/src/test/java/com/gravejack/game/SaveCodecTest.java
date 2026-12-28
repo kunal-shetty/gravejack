@@ -1,51 +1,108 @@
 package com.gravejack.game;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.gravejack.game.rules.Card;
+import com.gravejack.game.rules.Careless;
 import com.gravejack.game.rules.Game;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.IntStream;
 
 public class SaveCodecTest {
+    private static final int STEPS = 120;
+
     /** Reloads the game after every action. A save written, read and written again must not change. */
     @Test
-    public void runsSurviveReloadingAfterEveryAction() throws Exception {
-        int markets = 0, pending = 0;
+    public void runsSurviveReloadingAfterEveryAction() {
+        int markets = 0, dusts = 0;
         for (int seed = 0; seed < 150; seed++) {
-            Random r = new Random(seed);
-            Game g = seed % 5 == 0 ? Game.newLesson(r) : Game.newRun(r, 1 + seed % 6);
-            for (int step = 0; step < 120 && g.screen != Game.Screen.LOST; step++) {
-                if (g.screen == Game.Screen.ROUND) {
-                    g.goal = Math.min(g.goal, 60);
-                    List<Card> some = new ArrayList<>(g.hand.subList(0, 1 + r.nextInt(Math.min(5, g.hand.size()))));
-                    if (!g.pocket.isEmpty() && g.canUse(g.pocket.get(0), some.size())) g.useItem(0, some);
-                    else if (g.swaps > 0 && r.nextBoolean()) g.swap(some);
-                    else g.play(some);
-                } else if (g.screen == Game.Screen.WON) {
-                    g.openShop();
-                    markets++;
-                } else if (g.pendingDust >= 0) {
-                    pending++;
-                    g.applyDust(new java.util.HashSet<>(g.pendingCards.subList(0, 1)));
-                } else {
-                    g.coins += 10;
-                    int slot = r.nextInt(g.stock.size());
-                    if (!g.buy(slot) && !(g.charms.size() > 1 && g.fuse(0, 1))) g.startRound();
-                }
-                String saved = SaveCodec.write(g);
-                Game back = SaveCodec.read(saved, r);
-                assertEquals("seed " + seed, new JSONObject(saved).toString(), new JSONObject(SaveCodec.write(back)).toString());
+            Careless player = new Careless(seed);
+            Game g = start(seed);
+            for (int step = 0; step < STEPS && g.screen != Game.Screen.LOST; step++) {
+                player.step(g);
+                Game back = read(text(g));
+                assertEquals("seed " + seed, text(g), text(back));
                 assertEquals(g.hand.size(), back.hand.size());
                 g = back;
             }
+            markets += player.markets;
+            dusts += player.dusts;
         }
-        assertTrue(markets > 300 && pending > 50);
+        assertTrue(markets > 300 && dusts > 50);
+    }
+
+    /** The same seed and the same actions give the same run, whether or not the app was closed on the way. */
+    @Test
+    public void thousandSeededRunsReplayIdentically() {
+        IntStream.range(0, 1000).parallel().forEach(seed -> {
+            Careless first = new Careless(seed), second = new Careless(seed), third = new Careless(seed);
+            Game played = start(seed), replayed = start(seed), reloaded = start(seed);
+            for (int step = 0; step < 80 && played.screen != Game.Screen.LOST; step++) {
+                first.step(played);
+                second.step(replayed);
+                third.step(reloaded);
+                String saved = text(reloaded);
+                reloaded = read(saved);
+                if (step % 4 == 0) assertEquals("seed " + seed + " with reloads", text(played), saved);
+            }
+            assertEquals("seed " + seed, text(played), text(replayed));
+            assertEquals("seed " + seed + " with reloads", text(played), text(reloaded));
+        });
+        assertNotEquals(text(Game.newRun(1)), text(Game.newRun(2)));
+    }
+
+    /** These two saves were written by version 1 of the game: one in a round, one choosing cards for a dust. */
+    @Test
+    public void versionOneSavesOpenAndContinue() throws Exception {
+        JSONArray saves;
+        try (InputStream in = getClass().getResourceAsStream("/saves-v1.json")) {
+            saves = new JSONArray(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertEquals(2, saves.length());
+        for (int i = 0; i < saves.length(); i++) {
+            String old = saves.getJSONObject(i).toString();
+            Game g = read(old), again = read(old);
+            assertEquals("opening it twice gives the same future", text(g), text(again));
+            JSONObject before = new JSONObject(old), after = new JSONObject(text(g));
+            assertEquals(1, before.getInt("v"));
+            assertEquals(2, after.getInt("v"));
+            for (String key : before.keySet())
+                if (!key.equals("v")) assertEquals(key, before.get(key).toString(), after.get(key).toString());
+            Careless one = new Careless(i), two = new Careless(i);
+            for (int step = 0; step < STEPS && g.screen != Game.Screen.LOST; step++) {
+                one.step(g);
+                two.step(again);
+                assertEquals(text(g), text(again));
+                again = read(text(again));
+            }
+            assertTrue("it plays on past the next market", one.markets > 0);
+        }
+    }
+
+    private static Game start(int seed) {
+        return seed % 5 == 0 ? Game.newLesson(seed) : Game.newRun(seed, 1 + seed % 6);
+    }
+
+    private static Game read(String json) {
+        try {
+            return SaveCodec.read(json);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static String text(Game g) {
+        try {
+            return SaveCodec.write(g);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 }
