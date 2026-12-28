@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Random;
 
 /** Compares the Java rules with 3,000 random hands scored by the HTML game. */
 public class ScoringMatchesHtmlTest {
@@ -27,7 +26,7 @@ public class ScoringMatchesHtmlTest {
     }
 
     private void check(String at, JSONObject o) throws Exception {
-        Game g = new Game(new Random(1));
+        Game g = new Game(1);
         g.night = o.getInt("night");
         g.watch = o.getInt("watch");
         g.moon = o.getInt("moon");
