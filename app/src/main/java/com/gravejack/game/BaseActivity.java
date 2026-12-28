@@ -35,7 +35,6 @@ import com.gravejack.game.view.SpriteView;
 import com.gravejack.game.view.TableView;
 
 import java.util.Locale;
-import java.util.Random;
 
 /** Shared pieces of the three screens: edge-to-edge layout, header, relic row, menus and saving. */
 abstract class BaseActivity extends Activity {
@@ -294,7 +293,7 @@ abstract class BaseActivity extends Activity {
                 })
                 .row()
                 .button("Restart run", false, () -> show(new Sheet(this, "Restart this run?").text("Your current run will be lost.")
-                        .button("Keep playing", false, null).button("Restart", true, () -> begin(Game.newRun(new Random(), game.tier))), true))
+                        .button("Keep playing", false, null).button("Restart", true, () -> begin(Game.newRun(Store.freshSeed(), game.tier))), true))
                 .button("Title screen", false, this::finish)
                 .row().button("Back to the game", true, null), true);
     }
