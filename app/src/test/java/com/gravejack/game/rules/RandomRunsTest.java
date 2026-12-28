@@ -20,7 +20,7 @@ public class RandomRunsTest {
         int markets = 0, fusions = 0, dusts = 0, items = 0;
         for (int seed = 0; seed < 3000; seed++) {
             Random r = new Random(seed);
-            Game g = Game.newRun(r);
+            Game g = Game.newRun(seed);
             for (int step = 0; step < 600 && g.screen != Game.Screen.LOST; step++) {
                 if (g.screen == Game.Screen.ROUND) {
                     if (r.nextInt(4) == 0) g.goal = Math.min(g.goal, 50); // helps weak play reach later nights
