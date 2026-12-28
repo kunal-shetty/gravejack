@@ -22,7 +22,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowChoreographer;
 import java.time.Duration;
-import java.util.Random;
 
 /** Checks and pictures the animations partway through. Kept apart so it runs beside the other screen tests. */
 @RunWith(RobolectricTestRunner.class)
@@ -34,7 +33,7 @@ public class MotionTest {
     public void motion() throws Exception {
         ShadowChoreographer.setPaused(true); // otherwise animations finish before the first picture
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
-        Game g = Game.newRun(new Random(3));
+        Game g = Game.newRun(3);
         new Store(RuntimeEnvironment.getApplication()).save(g);
         GameActivity a = Robolectric.buildActivity(GameActivity.class).create().start().postCreate(null).resume().visible().get();
         ViewGroup root = a.findViewById(android.R.id.content);
@@ -64,7 +63,7 @@ public class MotionTest {
     public void cardsFlyToThePaidStone() throws Exception {
         ShadowChoreographer.setPaused(true);
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
-        new Store(RuntimeEnvironment.getApplication()).save(Game.newRun(new Random(3)));
+        new Store(RuntimeEnvironment.getApplication()).save(Game.newRun(3));
         GameActivity a = Robolectric.buildActivity(GameActivity.class).create().start().postCreate(null).resume().visible().get();
         idle(1500);
         ViewGroup hand = a.findViewById(R.id.hand);
