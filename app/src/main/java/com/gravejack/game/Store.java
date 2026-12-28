@@ -8,7 +8,7 @@ import com.gravejack.game.rules.Game;
 
 import org.json.JSONException;
 
-import java.util.Random;
+import java.security.SecureRandom;
 
 /** Saves the current run, settings and records on the phone. */
 final class Store {
@@ -18,12 +18,17 @@ final class Store {
         prefs = c.getSharedPreferences("gravejack", Context.MODE_PRIVATE);
     }
 
+    /** A seed for a run nobody has played before. */
+    static long freshSeed() {
+        return new SecureRandom().nextLong();
+    }
+
     /** The saved run, or null if there isn't one that can be read. */
     Game load() {
         String json = prefs.getString("run", null);
         if (json == null) return null;
         try {
-            return SaveCodec.read(json, new Random());
+            return SaveCodec.read(json);
         } catch (JSONException | IllegalArgumentException e) {
             Log.w("Store", "Dropping an unreadable save", e);
             prefs.edit().remove("run").apply();
