@@ -8,6 +8,7 @@ import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.ItemType;
 import com.gravejack.game.rules.Offer;
+import com.gravejack.game.rules.Rng;
 import com.gravejack.game.rules.StormType;
 
 import org.json.JSONArray;
@@ -16,11 +17,10 @@ import org.json.JSONObject;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
-/** Turns a run into JSON and back. */
+/** Turns a run into JSON and back. Saves from older versions of the game are brought up to date first. */
 final class SaveCodec {
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     private SaveCodec() {}
 
@@ -32,7 +32,10 @@ final class SaveCodec {
                 .put("cleared", g.cleared).put("screen", g.screen.name()).put("score", g.score).put("goal", g.goal)
                 .put("plays", g.plays).put("swaps", g.swaps).put("handSize", g.handSize).put("bonusBones", g.bonusBones)
                 .put("bonusTimes", g.bonusTimes).put("calm", g.calm).put("jinx", g.jinx.name())
-                .put("restockCost", g.restockCost).put("fusedHere", g.fusedHere).put("pendingDust", g.pendingDust);
+                .put("restockCost", g.restockCost).put("fusedHere", g.fusedHere).put("pendingDust", g.pendingDust)
+                // As text, because JSON readers may round numbers this long
+                .put("seed", Long.toString(g.seed)).put("dealing", Long.toString(g.dealing.state))
+                .put("market", Long.toString(g.market.state)).put("reaping", Long.toString(g.reaping.state));
         JSONArray deck = new JSONArray(), charms = new JSONArray(), stock = new JSONArray();
         for (Card c : g.deck)
             deck.put(new JSONObject().put("id", c.id).put("r", c.rank).put("s", c.suit).put("c", c.coat.name()));
@@ -57,10 +60,15 @@ final class SaveCodec {
                 .put("storms", names(g.storms)).put("used", names(g.used)).toString();
     }
 
-    static Game read(String json, Random random) throws JSONException {
+    static Game read(String json) throws JSONException {
         JSONObject o = new JSONObject(json);
-        if (o.getInt("v") != VERSION) throw new JSONException("Unknown save version");
-        Game g = new Game(random);
+        int version = o.getInt("v");
+        if (version < 1 || version > VERSION) throw new JSONException("Unknown save version");
+        if (version == 1) addSeed(o, json);
+        Game g = new Game(Long.parseLong(o.getString("seed")));
+        g.dealing.state = Long.parseLong(o.getString("dealing"));
+        g.market.state = Long.parseLong(o.getString("market"));
+        g.reaping.state = Long.parseLong(o.getString("reaping"));
         g.tier = o.getInt("tier");
         g.lesson = o.getInt("lesson");
         g.night = o.getInt("night");
@@ -125,6 +133,15 @@ final class SaveCodec {
         a = o.getJSONArray("used");
         for (int i = 0; i < a.length(); i++) g.used.add(HandType.valueOf(a.getString(i)));
         return g;
+    }
+
+    /** Version 1 had no seed. One made from the save itself is the same however often the save is opened. */
+    private static void addSeed(JSONObject o, String json) throws JSONException {
+        long seed = 0;
+        for (int i = 0; i < json.length(); i++) seed = Rng.seed(seed, json.charAt(i));
+        o.put("seed", Long.toString(seed));
+        String[] streams = {"dealing", "market", "reaping"};
+        for (int i = 0; i < streams.length; i++) o.put(streams[i], Long.toString(Rng.seed(seed, i)));
     }
 
     private static JSONObject charm(Charm c) throws JSONException {
