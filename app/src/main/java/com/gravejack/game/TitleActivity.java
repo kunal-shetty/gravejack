@@ -8,7 +8,6 @@ import com.gravejack.game.view.LiveTextView;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Random;
 import java.util.Scanner;
 
 public class TitleActivity extends BaseActivity {
@@ -19,11 +18,11 @@ public class TitleActivity extends BaseActivity {
         ((LiveTextView) findViewById(R.id.title)).setTrails();
         findViewById(R.id.resume).setOnClickListener(v -> go(game.screen == Game.Screen.SHOP ? MarketActivity.class : GameActivity.class));
         findViewById(R.id.fresh).setOnClickListener(v -> {
-            if (store.runs() == 0) replacing(() -> begin(Game.newLesson(new Random())));
+            if (store.runs() == 0) replacing(() -> begin(Game.newLesson(Store.freshSeed())));
             else if (store.unlocked() > 1) tiers();
-            else replacing(() -> begin(Game.newRun(new Random())));
+            else replacing(() -> begin(Game.newRun(Store.freshSeed())));
         });
-        findViewById(R.id.learn).setOnClickListener(v -> replacing(() -> begin(Game.newLesson(new Random()))));
+        findViewById(R.id.learn).setOnClickListener(v -> replacing(() -> begin(Game.newLesson(Store.freshSeed()))));
         findViewById(R.id.credits).setOnClickListener(v -> credits());
     }
 
@@ -51,7 +50,7 @@ public class TitleActivity extends BaseActivity {
             boolean on = t <= store.unlocked();
             if (t % 2 == 1) s.row();
             s.button(twoLines("Tier " + t, on ? Game.TIERS[t - 1] : "Locked"), t == store.unlocked(), on,
-                    () -> replacing(() -> begin(Game.newRun(new Random(), tier))));
+                    () -> replacing(() -> begin(Game.newRun(Store.freshSeed(), tier))));
         }
         show(s, true);
     }
