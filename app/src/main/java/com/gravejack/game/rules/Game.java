@@ -23,6 +23,9 @@ public final class Game {
 
     public enum Screen { ROUND, WON, LOST, SHOP }
 
+    /** A daily run is the one scored attempt at a day's deal. Practice is any later try at the same deal. */
+    public enum Mode { NORMAL, DAILY, PRACTICE }
+
     public static final class PayLine {
         public final String label;
         public final int coins;
@@ -43,6 +46,11 @@ public final class Game {
             "Only 4 relic slots"};
 
     // The run
+    public Mode mode = Mode.NORMAL;
+    /** The day a daily or practice run belongs to, as year-month-day, or empty. */
+    public String date = "";
+    /** Every soul earned in this run. */
+    public long souls;
     public int tier = 1;
     /** Position in the guided first round, or -1 when it isn't running. */
     public int lesson = -1;
@@ -175,6 +183,20 @@ public final class Game {
         return storm(StormType.DAMP) ? (f + 1) / 2 : f;
     }
 
+    public boolean daily() {
+        return mode == Mode.DAILY || mode == Mode.PRACTICE;
+    }
+
+    /** True while the run stands at its final victory, with nothing left to play unless it goes on. */
+    public boolean won() {
+        return screen == Screen.WON && finalWin();
+    }
+
+    /** Whole nights survived so far. */
+    public int nightsSurvived() {
+        return screen == Screen.WON && watch == STORM ? night : night - 1;
+    }
+
     public Card card(int id) {
         for (Card c : deck) if (c.id == id) return c;
         return null;
@@ -267,6 +289,7 @@ public final class Game {
             for (Charm p : c.parts()) if (p.type == CharmType.CANDLE && !c.asleep) p.growth++;
         ScoreResult r = Scorer.score(this, cards);
         score += r.total;
+        souls += r.total;
         coins += r.coins;
         plays--;
         used.add(r.type);
