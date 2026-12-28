@@ -6,7 +6,6 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 /** The state of one run and every action the player can take. No Android code lives in this package. */
@@ -77,19 +76,26 @@ public final class Game {
     public int pendingDust = -1;
     public final List<Integer> pendingCards = new ArrayList<>();
 
-    private final Random random;
+    /** The whole run follows from this number and the player's actions. */
+    public final long seed;
+    /**
+     * Separate streams of chance, so using one never disturbs another. Each starts again from the seed:
+     * dealing every round, the market every visit and the Reaper every night. What a player does in one
+     * round therefore never changes the luck of the next.
+     */
+    public final Rng dealing = new Rng(0), market = new Rng(0), reaping = new Rng(0);
 
     /** An empty shell, for loading a save. Use {@link #newRun} to start playing. */
-    public Game(Random random) {
-        this.random = random;
+    public Game(long seed) {
+        this.seed = seed;
     }
 
-    public static Game newRun(Random random) {
-        return newRun(random, 1);
+    public static Game newRun(long seed) {
+        return newRun(seed, 1);
     }
 
-    public static Game newRun(Random random, int tier) {
-        Game g = new Game(random);
+    public static Game newRun(long seed, int tier) {
+        Game g = new Game(seed);
         g.tier = tier;
         for (int s = 0; s < 4; s++)
             for (int r = 2; r <= 14; r++) g.deck.add(new Card(g.nextId++, r, s, Card.Coat.NONE));
@@ -99,8 +105,8 @@ public final class Game {
     }
 
     /** A normal first-tier run whose opening round is stacked for teaching: two kings to start with. */
-    public static Game newLesson(Random random) {
-        Game g = newRun(random);
+    public static Game newLesson(long seed) {
+        Game g = newRun(seed);
         g.lesson = 0;
         g.goal = 150;
         g.draw.addAll(g.hand);
@@ -174,12 +180,18 @@ public final class Game {
         return null;
     }
 
+    /** Starts a stream again for this point in the run. Every stream gets its own salt. */
+    private void restart(Rng stream, int salt) {
+        stream.state = Rng.seed(seed, night * 100L + watch * 10L + salt);
+    }
+
     // ---- A round ----
 
     private void rollStorm() {
+        restart(reaping, 1);
         List<StormType> pool = new ArrayList<>();
         for (StormType s : StormType.values()) if (s != StormType.LONG && !storms.contains(s)) pool.add(s);
-        Collections.shuffle(pool, random);
+        reaping.shuffle(pool);
         storms.clear();
         int more = tier >= 4 ? 1 : 0;
         if (night == NIGHTS) {
@@ -188,7 +200,7 @@ public final class Game {
         } else {
             storms.addAll(pool.subList(0, more + (night < 3 ? 1 : night < NIGHTS ? 2 : 3)));
         }
-        stormSuit = random.nextInt(4);
+        stormSuit = reaping.nextInt(4);
     }
 
     public void startRound() {
@@ -205,7 +217,8 @@ public final class Game {
         handSize = 8 + count(CharmType.BAG) - 2 * count(CharmType.XCHAIN);
         draw.clear();
         draw.addAll(deck);
-        Collections.shuffle(draw, random);
+        restart(dealing, 2);
+        dealing.shuffleCards(draw);
         hand.clear();
         fill();
         doze();
@@ -224,7 +237,7 @@ public final class Game {
             for (Charm c : charms) if (c.cost() > top.cost()) top = c;
             top.asleep = true;
         }
-        if (storm(StormType.LONG)) charms.get(random.nextInt(charms.size())).asleep = true;
+        if (storm(StormType.LONG)) reaping.pick(charms).asleep = true;
     }
 
     private List<Integer> fill() {
@@ -272,7 +285,7 @@ public final class Game {
         }
         if (storm(StormType.HAIL)) {
             List<Card> left = new ArrayList<>(hand);
-            Collections.shuffle(left, random);
+            reaping.shuffle(left);
             for (Card c : left.subList(0, Math.min(2, left.size()))) {
                 r.hail.add(c.id);
                 hand.remove(c);
@@ -324,7 +337,7 @@ public final class Game {
                 break;
             case BREEZE:
                 draw.addAll(hand);
-                Collections.shuffle(draw, random);
+                dealing.shuffleCards(draw);
                 hand.clear();
                 return fill();
             case INK:
@@ -370,6 +383,7 @@ public final class Game {
         draw.clear();
         restockCost = 3;
         fusedHere = false;
+        restart(market, 3);
         fillStock();
         if (++watch > STORM) {
             watch = 0;
@@ -381,25 +395,21 @@ public final class Game {
     private void fillStock() {
         List<CharmType> good = new ArrayList<>(), bad = new ArrayList<>();
         for (CharmType t : CharmType.values()) if (count(t) == 0) (t.cursed() ? bad : good).add(t);
-        Collections.shuffle(good, random);
-        Collections.shuffle(bad, random);
+        market.shuffle(good);
+        market.shuffle(bad);
         stock.clear();
         for (int i = 0; i < 3; i++) {
-            boolean curse = i == 2 && !bad.isEmpty() && random.nextDouble() < 0.45;
+            boolean curse = i == 2 && !bad.isEmpty() && market.nextDouble() < 0.45;
             List<CharmType> from = curse ? bad : good;
             if (!from.isEmpty()) stock.add(new Offer(from.remove(from.size() - 1), null, null, null, 0));
         }
-        stock.add(new Offer(null, pick(ItemType.values()), null, null, 0));
+        stock.add(new Offer(null, market.pick(ItemType.values()), null, null, 0));
         HandType wick;
-        do wick = pick(HandType.values()); while (wick == HandType.FIVE);
+        do wick = market.pick(HandType.values()); while (wick == HandType.FIVE);
         stock.add(new Offer(null, null, wick, null, 0));
         DustType dust;
-        do dust = pick(DustType.values()); while (dust == DustType.SNUFF && deck.size() < MIN_DECK + 2);
-        stock.add(new Offer(null, null, null, dust, random.nextInt(4)));
-    }
-
-    private <T> T pick(T[] from) {
-        return from[random.nextInt(from.length)];
+        do dust = market.pick(DustType.values()); while (dust == DustType.SNUFF && deck.size() < MIN_DECK + 2);
+        stock.add(new Offer(null, null, null, dust, market.nextInt(4)));
     }
 
     public boolean canBuy(Offer o) {
@@ -418,7 +428,7 @@ public final class Game {
         else if (o.wick != null) levels.put(o.wick, level(o.wick) + 1);
         else {
             List<Card> some = new ArrayList<>(deck);
-            Collections.shuffle(some, random);
+            market.shuffle(some);
             some = some.subList(0, 8);
             Collections.sort(some, (a, b) -> b.rank - a.rank);
             pendingDust = slot;
