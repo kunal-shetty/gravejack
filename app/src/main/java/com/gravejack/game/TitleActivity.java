@@ -3,11 +3,13 @@ package com.gravejack.game;
 import android.os.Bundle;
 import android.view.View;
 
+import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.view.LiveTextView;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.util.Scanner;
 
 public class TitleActivity extends BaseActivity {
@@ -16,24 +18,55 @@ public class TitleActivity extends BaseActivity {
         super.onCreate(state);
         content(R.layout.activity_title);
         ((LiveTextView) findViewById(R.id.title)).setTrails();
-        findViewById(R.id.resume).setOnClickListener(v -> go(game.screen == Game.Screen.SHOP ? MarketActivity.class : GameActivity.class));
+        findViewById(R.id.resume).setOnClickListener(v -> resume(game));
         findViewById(R.id.fresh).setOnClickListener(v -> {
             if (store.runs() == 0) replacing(() -> begin(Game.newLesson(Store.freshSeed())));
             else if (store.unlocked() > 1) tiers();
             else replacing(() -> begin(Game.newRun(Store.freshSeed())));
         });
         findViewById(R.id.learn).setOnClickListener(v -> replacing(() -> begin(Game.newLesson(Store.freshSeed()))));
+        findViewById(R.id.daily).setOnClickListener(v -> daily());
         findViewById(R.id.credits).setOnClickListener(v -> credits());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        game = store.load();
+        game = store.load(Store.RUN);
         findViewById(R.id.resume).setVisibility(game == null ? View.GONE : View.VISIBLE);
         findViewById(R.id.fresh).setBackgroundResource(game == null ? R.drawable.button_primary : R.drawable.button);
         text(R.id.records, store.runs() == 0 ? "" : "Runs won: " + store.wins() + " of " + store.runs()
                 + (store.best() > 0 ? "\nBest hand: " + number(store.best()) + " souls" : ""));
+    }
+
+    private void resume(Game g) {
+        store.open(g);
+        go(g.screen == Game.Screen.SHOP ? MarketActivity.class : GameActivity.class);
+    }
+
+    /** Today's deal: one scored attempt, then as much practice as you like. */
+    private void daily() {
+        LocalDate today = LocalDate.now();
+        Game open = store.load(Store.DAILY);
+        Daily.Result done = store.daily(today.toString());
+        boolean scoring = open != null && open.mode == Game.Mode.DAILY && !open.won();
+        Sheet s = new Sheet(this, "Daily deal, " + Daily.name(today.toString()));
+        if (done == null && !(scoring && open.date.equals(today.toString())))
+            s.text("Everyone gets the same cards, market and Reapers today. Your first try is the one that counts. After that you can practise the same deal.");
+        if (done != null) {
+            s.line("Your score", number(done.souls) + " souls").line("Best hand", done.best == 0 ? "None" : done.bestType.label + ", " + number(done.best))
+                    .line("Nights survived", done.nights + " of " + Game.NIGHTS);
+        }
+        if (scoring) s.text("Your scored run for " + Daily.name(open.date) + " isn’t finished. It is on night " + open.night + " with " + number(open.souls) + " souls.", R.color.gold, 19);
+        if (open != null) s.button(twoLines("Continue", scoring ? "Scored run" : "Practice"), true, () -> resume(open));
+        if (done != null) {
+            s.button(twoLines("Practise", "Doesn’t count"), open == null, () -> begin(Daily.start(today, false)));
+            s.button("Share", false, () -> share(done));
+        } else if (!scoring || !open.date.equals(today.toString())) {
+            // Leaving yesterday's scored run settles it at its present score
+            s.button(twoLines("Play today’s deal", scoring ? "Ends the other run" : "Your one scored try"), open == null, () -> begin(Daily.start(today, true)));
+        }
+        show(s.row().button("Close", false, null), true);
     }
 
     /** Asks first if a saved run would be lost. */
