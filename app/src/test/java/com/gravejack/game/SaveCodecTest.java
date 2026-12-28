@@ -73,8 +73,11 @@ public class SaveCodecTest {
             JSONObject before = new JSONObject(old), after = new JSONObject(text(g));
             assertEquals(1, before.getInt("v"));
             assertEquals(2, after.getInt("v"));
-            for (String key : before.keySet())
+            JSONArray keys = before.names();
+            for (int k = 0; k < keys.length(); k++) {
+                String key = keys.getString(k);
                 if (!key.equals("v")) assertEquals(key, before.get(key).toString(), after.get(key).toString());
+            }
             Careless one = new Careless(i), two = new Careless(i);
             for (int step = 0; step < STEPS && g.screen != Game.Screen.LOST; step++) {
                 one.step(g);
