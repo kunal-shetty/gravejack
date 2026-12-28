@@ -12,6 +12,7 @@ public final class Tally {
     Charm charm;
     int charmSlot = -1, cardId = -1;
     ScoreStep.Source source = ScoreStep.Source.CARD;
+    /** Null when nobody will watch the hand score. */
     private final List<ScoreStep> steps;
 
     Tally(Game game, HandType type, List<Card> played, List<ScoreStep> steps) {
@@ -23,21 +24,21 @@ public final class Tally {
 
     void addBones(int n) {
         bones += n;
-        say(ScoreStep.Kind.BONES, "+" + n + " bones");
+        if (steps != null) say(ScoreStep.Kind.BONES, "+" + n + " bones");
     }
 
     void addCurse(int n) {
         curse += n;
-        say(ScoreStep.Kind.CURSE, "+" + n + " curse");
+        if (steps != null) say(ScoreStep.Kind.CURSE, "+" + n + " curse");
     }
 
     void timesCurse(double n) {
         curse = Math.round(curse * n * 10) / 10.0;
-        say(ScoreStep.Kind.TIMES, "×" + (n == Math.rint(n) ? String.valueOf((int) n) : String.valueOf(n)) + " curse");
+        if (steps != null) say(ScoreStep.Kind.TIMES, "×" + (n == Math.rint(n) ? String.valueOf((int) n) : String.valueOf(n)) + " curse");
     }
 
     void say(ScoreStep.Kind kind, String text) {
-        steps.add(new ScoreStep(source, charmSlot, cardId, kind, text, bones, curse));
+        if (steps != null) steps.add(new ScoreStep(source, charmSlot, cardId, kind, text, bones, curse));
     }
 
     void from(ScoreStep.Source source, int charmSlot, int cardId) {
