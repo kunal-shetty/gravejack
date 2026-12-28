@@ -36,7 +36,6 @@ import org.robolectric.shadows.ShadowLooper;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.time.Duration;
-import java.util.Random;
 
 /** Drives the real screens and saves a picture of each one to build/shots. */
 @RunWith(RobolectricTestRunner.class)
@@ -198,7 +197,7 @@ public class ScreensTest {
     public void tiersAfterWinning() throws Exception {
         store.recordWin(1);
         store.recordWin(2);
-        store.start(Game.newRun(new Random(2)));
+        store.start(Game.newRun(2));
         TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
         idle(1500);
         shot(t.getWindow().getDecorView(), "15-title-records");
@@ -212,8 +211,7 @@ public class ScreensTest {
     }
 
     private static Game loaded() {
-        Random r = new Random(4);
-        Game g = Game.newRun(r);
+        Game g = Game.newRun(4);
         g.night = 3;
         g.watch = Game.STORM;
         g.storms.clear();
