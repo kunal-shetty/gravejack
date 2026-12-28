@@ -35,7 +35,8 @@ final class SaveCodec {
                 .put("restockCost", g.restockCost).put("fusedHere", g.fusedHere).put("pendingDust", g.pendingDust)
                 // As text, because JSON readers may round numbers this long
                 .put("seed", Long.toString(g.seed)).put("dealing", Long.toString(g.dealing.state))
-                .put("market", Long.toString(g.market.state)).put("reaping", Long.toString(g.reaping.state));
+                .put("market", Long.toString(g.market.state)).put("reaping", Long.toString(g.reaping.state))
+                .put("mode", g.mode.name()).put("date", g.date).put("souls", g.souls);
         JSONArray deck = new JSONArray(), charms = new JSONArray(), stock = new JSONArray();
         for (Card c : g.deck)
             deck.put(new JSONObject().put("id", c.id).put("r", c.rank).put("s", c.suit).put("c", c.coat.name()));
@@ -64,11 +65,17 @@ final class SaveCodec {
         JSONObject o = new JSONObject(json);
         int version = o.getInt("v");
         if (version < 1 || version > VERSION) throw new JSONException("Unknown save version");
-        if (version == 1) addSeed(o, json);
+        if (version == 1) {
+            addSeed(o, json);
+            o.put("mode", Game.Mode.NORMAL.name()).put("date", "").put("souls", o.getLong("score"));
+        }
         Game g = new Game(Long.parseLong(o.getString("seed")));
         g.dealing.state = Long.parseLong(o.getString("dealing"));
         g.market.state = Long.parseLong(o.getString("market"));
         g.reaping.state = Long.parseLong(o.getString("reaping"));
+        g.mode = Game.Mode.valueOf(o.getString("mode"));
+        g.date = o.getString("date");
+        g.souls = o.getLong("souls");
         g.tier = o.getInt("tier");
         g.lesson = o.getInt("lesson");
         g.night = o.getInt("night");
