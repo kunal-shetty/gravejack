@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.gravejack.game.rules.Card;
+import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandEvaluator;
 import com.gravejack.game.rules.HandType;
@@ -271,13 +272,13 @@ public class GameActivity extends BaseActivity {
         HandType type = HandEvaluator.evaluate(cards).type;
         int bones = game.baseBones(type), curse = game.baseCurse(type);
         long before = game.score;
-        boolean finale = game.finalWin();
         if (game.lesson == PLAY) game.lesson++;
         // The result is settled and saved first, so closing the app mid-animation loses nothing.
         ScoreResult r = game.play(cards);
         if (game.screen == Game.Screen.WON) game.lesson = -1;
         store.save(game);
-        if (game.screen == Game.Screen.WON && finale) tierOpened = store.recordWin(game.tier);
+        if (game.screen == Game.Screen.LOST || game.won()) store.finish(game);
+        if (game.won() && game.mode != Game.Mode.PRACTICE) tierOpened = store.recordWin(game.tier);
 
         setBusy(true);
         say(Banter.PLAY);
@@ -457,11 +458,11 @@ public class GameActivity extends BaseActivity {
             sum += p.coins;
         }
         s.line("Coins earned", signed(sum));
-        if (finale) s.button("Title screen", false, () -> {
-            game.screen = Game.Screen.LOST; // ends the run, which clears the save
-            store.save(game);
-            finish();
-        });
+        if (finale && game.daily()) {
+            dailyEnd(s);
+            return;
+        }
+        if (finale) s.button("Title screen", false, this::leave);
         show(s.button(finale ? "Keep going, endless" : "To the night market", true, () -> {
             game.openShop();
             store.save(game);
@@ -469,12 +470,33 @@ public class GameActivity extends BaseActivity {
         }), false);
     }
 
+    /** Ends a won run, which clears the save. */
+    private void leave() {
+        game.screen = Game.Screen.LOST;
+        store.save(game);
+        finish();
+    }
+
+    /** A day's deal stops here, won or lost, with its score. */
+    private void dailyEnd(Sheet s) {
+        boolean scored = game.mode == Game.Mode.DAILY;
+        s.line(scored ? "Daily score" : "Practice score", number(game.souls) + " souls");
+        if (scored) {
+            Daily.Result r = Daily.result(game);
+            s.button("Share", false, () -> {
+                share(r);
+                dailyEnd(new Sheet(this, "Daily deal, " + Daily.name(game.date)));
+            });
+        }
+        show(s.button("Practise", false, () -> begin(again())).button("Title screen", true, this::leave), false);
+    }
+
     private void lost() {
-        show(new Sheet(this, "Your soul is mine")
+        Sheet s = new Sheet(this, "Your soul is mine")
                 .text("You reached " + Game.WATCHES[game.watch] + " on night " + game.night + " and were " + number(game.goal - game.score) + " souls short.")
-                .text((game.best > 0 ? "Best hand: " + game.bestType.label + ", " + number(game.best) + " souls. " : "") + "Best ever: " + number(store.best()) + ".", R.color.soft, 19)
-                .button("Title screen", false, this::finish)
-                .button("New run", true, () -> begin(Game.newRun(Store.freshSeed(), game.tier))), false);
+                .text((game.best > 0 ? "Best hand: " + game.bestType.label + ", " + number(game.best) + " souls. " : "") + "Best ever: " + number(store.best()) + ".", R.color.soft, 19);
+        if (game.daily()) dailyEnd(s);
+        else show(s.button("Title screen", false, this::finish).button("New run", true, () -> begin(again())), false);
     }
 
     // ---- Small animations ----
