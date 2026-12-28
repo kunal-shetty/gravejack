@@ -40,7 +40,7 @@ public class BalanceTest {
     /** Returns the night the run ended on, or 6 for a win. */
     private static int run(int tier, int seed) {
         Random r = new Random(seed * 31L + 5);
-        Game g = Game.newRun(r, tier);
+        Game g = Game.newRun(seed, tier);
         while (true) {
             if (g.screen == Game.Screen.LOST) return g.night;
             if (g.screen == Game.Screen.WON) {
@@ -81,7 +81,7 @@ public class BalanceTest {
                 Collections.shuffle(pile, r);
                 hand.removeAll(drop);
                 hand.addAll(pile.subList(0, drop.size()));
-                sum += Scorer.score(g, best(g, hand)).total;
+                sum += Scorer.worth(g, best(g, hand));
             }
             if (sum / 4 > top) {
                 top = sum / 4;
@@ -119,7 +119,7 @@ public class BalanceTest {
             if (Integer.bitCount(m) > 5) continue;
             List<Card> cs = new ArrayList<>(5);
             for (int i = 0; i < hand.size(); i++) if ((m >> i & 1) == 1) cs.add(hand.get(i));
-            double v = Scorer.score(g, cs).total;
+            double v = Scorer.worth(g, cs);
             if (v > most) {
                 most = v;
                 top = cs;
@@ -141,7 +141,7 @@ public class BalanceTest {
             g.moon = k % 4;
             List<Card> deck = new ArrayList<>(g.deck);
             Collections.shuffle(deck, r);
-            sum += Math.sqrt(Scorer.score(g, best(g, deck.subList(0, 9))).total);
+            sum += Math.sqrt(Scorer.worth(g, best(g, deck.subList(0, 9))));
         }
         g.watch = watch;
         g.plays = plays;
