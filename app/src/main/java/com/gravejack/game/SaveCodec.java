@@ -11,6 +11,7 @@ import com.gravejack.game.rules.ItemType;
 import com.gravejack.game.rules.Offer;
 import com.gravejack.game.rules.Rng;
 import com.gravejack.game.rules.StormType;
+import com.gravejack.game.rules.TwistType;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -37,7 +38,8 @@ final class SaveCodec {
                 // As text, because JSON readers may round numbers this long
                 .put("seed", Long.toString(g.seed)).put("dealing", Long.toString(g.dealing.state))
                 .put("market", Long.toString(g.market.state)).put("reaping", Long.toString(g.reaping.state))
-                .put("deckType", g.deckType.name()).put("bareSuit", g.bareSuit).put("made", g.made).put("firstScore", g.firstScore)
+                .put("twist", g.twist == null ? "" : g.twist.name()).put("locked", names(g.locked))
+                .put("usedDusts", names(g.usedDusts)).put("usedItems", names(g.usedItems)).put("deckType", g.deckType.name()).put("bareSuit", g.bareSuit).put("made", g.made).put("firstScore", g.firstScore)
                 .put("mode", g.mode.name()).put("date", g.date).put("souls", g.souls);
         JSONArray deck = new JSONArray(), charms = new JSONArray(), stock = new JSONArray();
         for (Card c : g.deck)
@@ -70,7 +72,8 @@ final class SaveCodec {
         if (version == 1) {
             addSeed(o, json);
             o.put("mode", Game.Mode.NORMAL.name()).put("date", "").put("souls", o.getLong("score"))
-                    .put("deckType", DeckType.STANDARD.name()).put("bareSuit", 0).put("made", o.getJSONArray("used").length()).put("firstScore", 0);
+                    .put("deckType", DeckType.STANDARD.name()).put("bareSuit", 0).put("made", o.getJSONArray("used").length()).put("firstScore", 0)
+                    .put("twist", "").put("locked", new JSONArray()).put("usedDusts", new JSONArray()).put("usedItems", new JSONArray());
         }
         Game g = new Game(Long.parseLong(o.getString("seed")));
         g.dealing.state = Long.parseLong(o.getString("dealing"));
@@ -144,6 +147,13 @@ final class SaveCodec {
         for (int i = 0; i < a.length(); i++) g.pocket.add(ItemType.valueOf(a.getString(i)));
         a = o.getJSONArray("storms");
         for (int i = 0; i < a.length(); i++) g.storms.add(StormType.valueOf(a.getString(i)));
+        if (!o.getString("twist").isEmpty()) g.twist = TwistType.valueOf(o.getString("twist"));
+        a = o.getJSONArray("locked");
+        for (int i = 0; i < a.length(); i++) g.locked.add(CharmType.valueOf(a.getString(i)));
+        a = o.getJSONArray("usedDusts");
+        for (int i = 0; i < a.length(); i++) g.usedDusts.add(DustType.valueOf(a.getString(i)));
+        a = o.getJSONArray("usedItems");
+        for (int i = 0; i < a.length(); i++) g.usedItems.add(ItemType.valueOf(a.getString(i)));
         a = o.getJSONArray("used");
         for (int i = 0; i < a.length(); i++) g.used.add(HandType.valueOf(a.getString(i)));
         return g;
