@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -21,7 +23,7 @@ public class CharmView extends View {
     private final RectF box = new RectF();
     private final double phase = Math.random() * 6;
     private Bitmap first, second;
-    private boolean asleep;
+    private boolean asleep, still;
     private String badge;
 
     public CharmView(Context context, AttributeSet attrs) {
@@ -56,6 +58,14 @@ public class CharmView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    /** An entry in the collection: a dark shape until it has been seen, marked once it has been part of a win. */
+    public void show(String art, String label, boolean cursed, boolean seen, String mark) {
+        put(Pixels.named(getContext(), art), null, seen && cursed, false, mark, label);
+        text.setColor(getContext().getColor(R.color.gold));
+        paint.setColorFilter(seen ? null : new PorterDuffColorFilter(getContext().getColor(R.color.panel_edge), PorterDuff.Mode.SRC_IN));
+        still = !seen;
+    }
+
     private void put(Bitmap a, Bitmap b, boolean cursed, boolean asleep, String badge, String description) {
         first = a == null ? null : Pixels.deep(a);
         second = b == null ? null : Pixels.deep(b);
@@ -71,7 +81,7 @@ public class CharmView extends View {
     protected void onDraw(Canvas c) {
         if (first == null) return;
         float w = getWidth(), h = getHeight(), s = Math.min(w, h) * 0.8f, x = (w - s) / 2, y = (h - s) / 2;
-        boolean alive = LiveText.moving();
+        boolean alive = LiveText.moving() && !still;
         double t = SystemClock.uptimeMillis() / 1000.0 + phase;
         if (alive && !asleep) {
             // Breathing: a slow swell and a slight tilt
