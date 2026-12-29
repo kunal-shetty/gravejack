@@ -1,5 +1,6 @@
 package com.gravejack.game.rules;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -8,43 +9,61 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
- * A competent bot plays full runs, to keep the difficulty honest when numbers change. A normal test checks the
- * first and last tiers. For a full report on every tier: gradlew testDebugUnitTest --tests "*BalanceTest" -Druns=100
+ * A competent bot plays full runs, to keep the difficulty honest when numbers change. A normal test takes a quick
+ * look at the first and last tiers and at every deck. For a full report: gradlew testDebugUnitTest --tests "*BalanceTest" -Druns=300
  */
 public class BalanceTest {
     private static final int RUNS = Integer.getInteger("runs", 40);
     private static final boolean FULL = System.getProperty("runs") != null;
+    /** How far a deck's win rate may be from Standard's. Few runs say little, so the quick look allows more. */
+    private static final double DECK_GAP = FULL ? 0.1 : 0.3;
 
     @Test
     public void tiersGetHarder() {
-        int[] wins = new int[Game.TIERS.length];
-        for (int t = 1; t <= wins.length; t++) {
-            if (!FULL && t > 1 && t < wins.length) continue;
-            int tier = t;
-            int[] nights = IntStream.range(0, RUNS).parallel().map(i -> run(tier, i)).toArray();
-            int[] died = new int[6];
-            for (int n : nights) {
-                if (n > Game.NIGHTS) wins[t - 1]++;
-                else died[n]++;
-            }
-            System.out.println("Tier " + t + ": won " + wins[t - 1] + " of " + RUNS + ", deaths by night 1-5: "
-                    + died[1] + " " + died[2] + " " + died[3] + " " + died[4] + " " + died[5]);
+        int last = Game.TIERS.length;
+        double first = 0, hardest = 0;
+        for (int t = 1; t <= last; t++) {
+            if (!FULL && t > 1 && t < last) continue;
+            double rate = rate(t, DeckType.STANDARD);
+            if (t == 1) first = rate;
+            hardest = rate;
         }
-        assertTrue("tier 1 is winnable but not free", wins[0] >= RUNS * 0.3 && wins[0] <= RUNS * 0.7);
-        assertTrue("the last tier is clearly harder", wins[5] < wins[0] * 0.7);
+        assertTrue("tier 1 is winnable but not free", first >= 0.3 && first <= 0.7);
+        assertTrue("the last tier is clearly harder", hardest < first * 0.7);
     }
 
-    /** Returns the night the run ended on, or 6 for a win. */
-    private static int run(int tier, int seed) {
+    @Test
+    public void decksAreFair() {
+        double standard = rate(1, DeckType.STANDARD);
+        for (DeckType d : DeckType.values())
+            if (d != DeckType.STANDARD) assertEquals(d.label, standard, rate(1, d), DECK_GAP);
+    }
+
+    /** The share of runs the bot wins. */
+    private static double rate(int tier, DeckType deck) {
+        List<Game> ends = IntStream.range(0, RUNS).parallel().mapToObj(i -> run(tier, deck, i)).collect(Collectors.toList());
+        int wins = 0;
+        int[] died = new int[Game.NIGHTS + 1];
+        for (Game g : ends) {
+            if (g.won()) wins++;
+            else died[g.night]++;
+        }
+        System.out.println("Tier " + tier + ", " + deck.label + ": won " + wins + " of " + RUNS + ", deaths by night 1-5: "
+                + died[1] + " " + died[2] + " " + died[3] + " " + died[4] + " " + died[5]);
+        return (double) wins / RUNS;
+    }
+
+    /** Plays until the run is won or lost. */
+    static Game run(int tier, DeckType deck, int seed) {
         Random r = new Random(seed * 31L + 5);
-        Game g = Game.newRun(seed, tier);
+        Game g = Game.newRun(seed, tier, deck);
         while (true) {
-            if (g.screen == Game.Screen.LOST) return g.night;
+            if (g.screen == Game.Screen.LOST || g.won()) return g;
             if (g.screen == Game.Screen.WON) {
-                if (g.finalWin()) return 6;
                 g.openShop();
                 shop(g, r);
                 g.startRound();
@@ -54,7 +73,7 @@ public class BalanceTest {
 
     private static void turn(Game g, Random r) {
         List<Card> best = best(g, g.hand);
-        double now = Scorer.score(g, best).total, need = g.goal - g.score;
+        double now = Scorer.score(g, best).total, need = g.goalHidden() ? Double.MAX_VALUE : g.goal - g.score;
         for (int i = 0; i < g.pocket.size(); i++) {
             ItemType t = g.pocket.get(i);
             boolean good = t == ItemType.CALM || t == ItemType.SPARE || t == ItemType.INK ? t != ItemType.INK : now * g.plays < need;
@@ -116,7 +135,7 @@ public class BalanceTest {
         List<Card> top = null;
         double most = -1;
         for (int m = 1; m < 1 << hand.size(); m++) {
-            if (Integer.bitCount(m) > 5) continue;
+            if (Integer.bitCount(m) > 5 || !g.canPlay(Integer.bitCount(m))) continue;
             List<Card> cs = new ArrayList<>(5);
             for (int i = 0; i < hand.size(); i++) if ((m >> i & 1) == 1) cs.add(hand.get(i));
             double v = Scorer.worth(g, cs);
