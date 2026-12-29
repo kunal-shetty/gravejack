@@ -3,12 +3,15 @@ package com.gravejack.game.rules;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.Assume;
 import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -43,6 +46,23 @@ public class BalanceTest {
             if (d != DeckType.STANDARD) assertEquals(d.label, standard, rate(1, d), DECK_GAP);
     }
 
+    /** Among the bot's wins, no new relic is always taken or hardly ever taken. Needs many runs to say anything. */
+    @Test
+    public void newRelicsAreWorthTaking() {
+        Assume.assumeTrue(FULL);
+        List<Set<CharmType>> wins = Collections.synchronizedList(new ArrayList<>());
+        IntStream.range(0, RUNS).parallel().forEach(i -> {
+            Set<CharmType> taken = EnumSet.noneOf(CharmType.class);
+            if (run(1, DeckType.STANDARD, i, taken).won()) wins.add(taken);
+        });
+        for (CharmType t : CharmType.values()) {
+            double share = wins.stream().filter(w -> w.contains(t)).count() / (double) wins.size();
+            System.out.println(t.label + ": taken in " + Math.round(share * 100) + "% of wins");
+            boolean fresh = t.ordinal() > CharmType.CLOCK.ordinal() && !t.cursed() || t == CharmType.XDEBT || t == CharmType.XVOW;
+            if (fresh) assertTrue(t.label + " " + share, share >= 0.05 && share <= 0.6);
+        }
+    }
+
     /** The share of runs the bot wins. */
     private static double rate(int tier, DeckType deck) {
         List<Game> ends = IntStream.range(0, RUNS).parallel().mapToObj(i -> run(tier, deck, i)).collect(Collectors.toList());
@@ -59,13 +79,18 @@ public class BalanceTest {
 
     /** Plays until the run is won or lost. */
     static Game run(int tier, DeckType deck, int seed) {
+        return run(tier, deck, seed, EnumSet.noneOf(CharmType.class));
+    }
+
+    /** Also notes every relic the bot takes along the way. */
+    static Game run(int tier, DeckType deck, int seed, Set<CharmType> taken) {
         Random r = new Random(seed * 31L + 5);
         Game g = Game.newRun(seed, tier, deck);
         while (true) {
             if (g.screen == Game.Screen.LOST || g.won()) return g;
             if (g.screen == Game.Screen.WON) {
                 g.openShop();
-                shop(g, r);
+                shop(g, r, taken);
                 g.startRound();
             } else turn(g, r);
         }
@@ -156,32 +181,38 @@ public class BalanceTest {
         g.plays = 2;
         g.swaps = Math.max(0, 1 - g.count(CharmType.XGLASS));
         double sum = 0;
+        List<Card> draw = new ArrayList<>(g.draw);
         for (int k = 0; k < 10; k++) {
             g.moon = k % 4;
             List<Card> deck = new ArrayList<>(g.deck);
             Collections.shuffle(deck, r);
+            g.draw.clear();
+            g.draw.addAll(deck.subList(12, deck.size()));
             sum += Math.sqrt(Scorer.worth(g, best(g, deck.subList(0, 9))));
         }
+        g.draw.clear();
+        g.draw.addAll(draw);
         g.watch = watch;
         g.plays = plays;
         g.swaps = swaps;
         g.moon = moon;
         double f = Math.pow(sum, 2) * Math.pow(1.25, g.count(CharmType.CLOCK) - g.count(CharmType.XBELL)) * Math.pow(1.12, g.count(CharmType.BAG))
-                * Math.pow(0.75, g.count(CharmType.XCHAIN)) * Math.pow(0.8, g.count(CharmType.XGLASS));
+                * Math.pow(0.75, g.count(CharmType.XCHAIN)) * Math.pow(0.8, g.count(CharmType.XGLASS))
+                * Math.pow(1.1, g.count(CharmType.GLOVES)) * Math.pow(1 / 1.25, g.count(CharmType.XDEBT)) * Math.pow(0.85, g.count(CharmType.XVOW));
         return g.night < 3 ? f * (1 + 0.2 * g.count(CharmType.TOOTH)) : f;
     }
 
-    private static void shop(Game g, Random r) {
+    private static void shop(Game g, Random r, Set<CharmType> taken) {
         for (int round = 0; round < 6; round++) {
             long seed = r.nextLong();
             double base = power(g, seed), top = 1.06;
             int pick = -1, sell = -1;
             for (int i = 0; i < g.stock.size(); i++) {
                 Offer o = g.stock.get(i);
-                if (o.sold || o.cost() > g.coins) continue;
+                if (o.sold || g.price(o) > g.coins) continue;
                 if (o.charm != null) {
                     Charm c = new Charm(o.charm);
-                    c.growth = o.charm == CharmType.CANDLE ? 8 : o.charm == CharmType.YARN ? 50 : 0;
+                    c.growth = o.charm == CharmType.CANDLE ? 8 : o.charm == CharmType.YARN ? 50 : o.charm == CharmType.URN ? 12 : 0;
                     if (g.charms.size() < g.charmSlots()) {
                         g.charms.add(c);
                         double v = power(g, seed) / base;
@@ -213,6 +244,7 @@ public class BalanceTest {
             }
             if (pick >= 0) {
                 if (sell >= 0) g.sell(sell);
+                if (g.stock.get(pick).charm != null) taken.add(g.stock.get(pick).charm);
                 g.buy(pick);
                 if (g.pendingDust >= 0) {
                     int max = g.stock.get(g.pendingDust).dust.max;
