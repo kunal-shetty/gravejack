@@ -7,7 +7,7 @@ import java.util.Locale;
 /** The deal of the day: the same cards, market and Reapers for everyone who plays the same version. */
 public final class Daily {
     /** Raise this whenever new content or rules would change what a seed deals. */
-    public static final int CONTENT = 1;
+    public static final int CONTENT = 2;
 
     /** How a scored daily run went. */
     public static final class Result {
