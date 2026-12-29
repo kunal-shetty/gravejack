@@ -46,7 +46,8 @@ public final class Scorer {
             }
             for (int rep = 0; rep <= (n == 0 ? extra : 0); rep++) {
                 t.from(ScoreStep.Source.CARD, -1, c.id);
-                t.addBones(c.pips() + (c.coat == Card.Coat.WAXED ? 40 : 0));
+                if (g.bare(c)) t.say(ScoreStep.Kind.NOTE, "No bones");
+                else t.addBones(c.pips() + (c.coat == Card.Coat.WAXED ? 40 : 0));
                 if (c.coat == Card.Coat.FLARING) t.addCurse(5);
                 if (c.coat == Card.Coat.PRISM) t.timesCurse(1.5);
                 for (int i = 0; i < live.size(); i++) {
@@ -84,6 +85,12 @@ public final class Scorer {
         r.bones = t.bones;
         r.curse = t.curse;
         r.total = Math.round(t.bones * t.curse);
+        if (g.storm(StormType.TWIN) && g.made == 1 && r.total <= g.firstScore) {
+            t.from(ScoreStep.Source.STORM, -1, -1);
+            t.say(ScoreStep.Kind.NOTE, "Too weak");
+            r.dead = true;
+            r.total = 0;
+        }
         return r;
     }
 
