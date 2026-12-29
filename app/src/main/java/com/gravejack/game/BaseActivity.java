@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,6 +23,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -34,6 +36,7 @@ import com.gravejack.game.view.CharmView;
 import com.gravejack.game.view.DissolveView;
 import com.gravejack.game.view.Fx;
 import com.gravejack.game.view.LiveTextView;
+import com.gravejack.game.view.Pixels;
 import com.gravejack.game.view.ShareCard;
 import com.gravejack.game.view.SpriteView;
 import com.gravejack.game.view.TableView;
@@ -248,9 +251,27 @@ abstract class BaseActivity extends Activity {
                 + (game.mode == Game.Mode.DAILY ? " · Daily" : game.mode == Game.Mode.PRACTICE ? " · Practice" : "");
     }
 
+    /** The name of the round being played, or coming up in the market. */
+    String watchName() {
+        return game.watch == Game.STORM && game.reaper() != null ? game.reaper().label : Game.WATCHES[game.watch];
+    }
+
+    static String reaperArt(StormType named) {
+        return named == null ? "reaper" : "reaper_" + named.name();
+    }
+
+    /** Pixel art kept sharp at any size. */
+    ImageView picture(String art) {
+        ImageView v = new ImageView(this);
+        BitmapDrawable d = new BitmapDrawable(getResources(), Pixels.named(this, art));
+        d.setFilterBitmap(false);
+        v.setImageDrawable(d);
+        return v;
+    }
+
     String reaperRules() {
         StringBuilder s = new StringBuilder();
-        for (StormType t : game.storms) s.append(s.length() == 0 ? "" : "\n").append(t.label).append(": ").append(t.describe(game));
+        for (StormType t : game.rules()) s.append(s.length() == 0 ? "" : "\n").append(t.label).append(": ").append(t.describe(game));
         return s.toString();
     }
 
@@ -268,7 +289,7 @@ abstract class BaseActivity extends Activity {
 
     /** Another run of the same kind. A day's deal can only be tried again as practice. */
     Game again() {
-        return game.daily() ? Daily.start(LocalDate.parse(game.date), false) : Game.newRun(Store.freshSeed(), game.tier);
+        return game.daily() ? Daily.start(LocalDate.parse(game.date), false) : Game.newRun(Store.freshSeed(), game.tier, game.deckType);
     }
 
     /** Offers a picture of a daily result to other apps. */
@@ -291,7 +312,7 @@ abstract class BaseActivity extends Activity {
                 .text("Swap throws away chosen cards and draws new ones. Relics add power to every hand and work from left to right.")
                 .text("The moon moves one step after every play and every swap. A waxing moon gives +20 bones, a full moon ×1.5 curse and a waning moon +2 coins.")
                 .text("Pocket items are used once, during a round. Fusing puts two relics in one slot, once per market. Cursed relics are strong, have a cost and can’t be sold.")
-                .text("The Reaper plays the third round of each night, with rules of his own. Survive " + Game.NIGHTS + " nights to win.")
+                .text("The Reaper plays the third round of each night, with rules of his own. From the second night on, one of his five brothers may take the chair. Survive " + Game.NIGHTS + " nights to win.")
                 .text("Hands", R.color.gold, 24);
         for (HandType h : HandType.values()) {
             int l = game == null ? 1 : game.level(h);
