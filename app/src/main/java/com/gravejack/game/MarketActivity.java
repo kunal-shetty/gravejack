@@ -45,7 +45,10 @@ public class MarketActivity extends BaseActivity {
         });
         render();
         if (game.pendingDust >= 0) dust();
-        else if (!store.flag("market-seen")) {
+        else if (game.twist != null && game.watch == 0 && game.night % 3 == 0) {
+            show(new Sheet(this, "A new twist: " + game.twist.label).text(game.twist.text + ".")
+                    .text("It lasts until night " + (game.night + 3) + " brings another.", R.color.soft, 19).button("So be it", true, null), true);
+        } else if (!store.flag("market-seen")) {
             store.flag("market-seen", true);
             show(new Sheet(this, "The night market")
                     .text("Spend coins here before the next round.")
@@ -70,6 +73,7 @@ public class MarketActivity extends BaseActivity {
 
     private void render() {
         store.save(game);
+        announce(store.look(game));
         header("Night market", "Next: " + watchName() + ", " + (game.goalHidden() ? "debt unknown" : number(game.goalNow()) + " souls"));
         charmRow(this::inspect);
         LinearLayout list = findViewById(R.id.stock);
@@ -81,6 +85,7 @@ public class MarketActivity extends BaseActivity {
         for (ItemType t : game.pocket) pockets.append(pockets.length() == 0 ? "" : ", ").append(t.label);
         text(R.id.notes, (full ? "Your relic slots are full. Tap a relic to sell or fuse it." : "Tap a relic above to move, sell or fuse it.")
                 + "\nPockets: " + (pockets.length() == 0 ? "empty" : pockets) + (game.pocket.size() >= Game.POCKETS ? " (full)" : "")
+                + (game.twist == null ? "" : "\n\n" + game.twist.label + ": " + game.twist.text)
                 + "\n\n" + (game.reaper() == null ? "The Reaper’s" : game.reaper().label + "’s") + " rules on night " + game.night + "\n" + reaperRules());
         text(R.id.restock, twoLines("Restock", game.restockCost + " coins"));
         enable(findViewById(R.id.restock), game.coins >= game.restockCost);
@@ -100,8 +105,8 @@ public class MarketActivity extends BaseActivity {
         ((TextView) v.findViewById(R.id.text)).setText(o.text());
         if (cursed) v.setBackgroundResource(R.drawable.panel_curse);
         Button buy = v.findViewById(R.id.buy);
-        buy.setText(o.sold ? "Sold" : String.valueOf(o.cost()));
-        buy.setContentDescription(o.sold ? "Sold" : "Buy " + o.label() + " for " + o.cost() + " coins");
+        buy.setText(o.sold ? "Sold" : String.valueOf(game.price(o)));
+        buy.setContentDescription(o.sold ? "Sold" : "Buy " + o.label() + " for " + game.price(o) + " coins");
         enable(buy, game.canBuy(o));
         if (o.sold) v.setAlpha(0.45f);
         buy.setOnClickListener(x -> {
