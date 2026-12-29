@@ -4,14 +4,19 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
+import com.gravejack.game.rules.Achievement;
 import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
+import com.gravejack.game.rules.Progress;
+import com.gravejack.game.rules.ScoreResult;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.util.List;
 
 /** Saves the current run, settings and records on the phone. */
 final class Store {
@@ -69,14 +74,22 @@ final class Store {
     /** Starts a run. An unfinished one in the same place ends here. */
     void start(Game g) {
         Game old = load(slot(g));
-        if (old != null && !old.won()) finish(old);
-        if (g.mode != Game.Mode.PRACTICE) prefs.edit().putInt("runs", runs() + 1).apply();
+        if (old != null) finish(old);
+        if (g.mode != Game.Mode.PRACTICE && g.mode != Game.Mode.ENDLESS) prefs.edit().putInt("runs", runs() + 1).apply();
         open(g);
         save(g);
     }
 
-    /** Records how a run ended. Called once for each run. */
+    /** Records a run that is over for good. Called once for each run. */
     void finish(Game g) {
+        settle(g);
+        Progress p = progress();
+        p.finished(g, LocalDate.now().toString());
+        keep(p);
+    }
+
+    /** Fixes a scored daily's result, which happens at its last hand. */
+    void settle(Game g) {
         if (g.mode == Game.Mode.DAILY) try {
             JSONObject all = new JSONObject(prefs.getString("dailies", "{}"));
             all.put(g.date, new JSONObject().put("souls", g.souls).put("best", g.best).put("bestType", g.bestType.name()).put("nights", g.nightsSurvived()));
@@ -94,6 +107,45 @@ final class Store {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The collection, achievements and past runs. */
+    Progress progress() {
+        String json = prefs.getString("progress", null);
+        if (json != null) try {
+            return ProgressCodec.read(json);
+        } catch (JSONException | IllegalArgumentException e) {
+            Log.w("Store", "Dropping unreadable progress", e);
+        }
+        Progress p = new Progress();
+        // Wins from before there were achievements still count
+        if (wins() > 0) p.earned.add(Achievement.FREE);
+        if (unlocked() > 3) p.earned.add(Achievement.TIER);
+        return p;
+    }
+
+    private void keep(Progress p) {
+        try {
+            prefs.edit().putString("progress", ProgressCodec.write(p)).apply();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Notes what is on show, and returns any new achievements. */
+    List<Achievement> look(Game g) {
+        Progress p = progress();
+        List<Achievement> out = p.look(g);
+        keep(p);
+        return out;
+    }
+
+    /** Notes a played hand, and returns any new achievements. */
+    List<Achievement> played(Game g, ScoreResult r) {
+        Progress p = progress();
+        List<Achievement> out = p.played(g, r);
+        keep(p);
+        return out;
     }
 
     /** Counts a win and unlocks the next tier. Returns true if a new tier opened. */
