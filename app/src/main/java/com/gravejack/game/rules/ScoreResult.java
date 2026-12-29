@@ -10,7 +10,7 @@ public final class ScoreResult {
     public double bones, curse;
     public long total;
     public int coins;
-    /** True when Restless Dead blocks a repeated hand type. */
+    /** True when a Reaper’s rule leaves the hand worth nothing: a repeat, or a second play that is too weak. */
     public boolean dead;
     /** Cards knocked away by Grasping Hands, and cards drawn afterwards. */
     public final List<Integer> hail = new ArrayList<>(), drawn = new ArrayList<>();
