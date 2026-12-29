@@ -3,6 +3,7 @@ package com.gravejack.game;
 import com.gravejack.game.rules.Card;
 import com.gravejack.game.rules.Charm;
 import com.gravejack.game.rules.CharmType;
+import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.DustType;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
@@ -36,6 +37,7 @@ final class SaveCodec {
                 // As text, because JSON readers may round numbers this long
                 .put("seed", Long.toString(g.seed)).put("dealing", Long.toString(g.dealing.state))
                 .put("market", Long.toString(g.market.state)).put("reaping", Long.toString(g.reaping.state))
+                .put("deckType", g.deckType.name()).put("bareSuit", g.bareSuit).put("made", g.made).put("firstScore", g.firstScore)
                 .put("mode", g.mode.name()).put("date", g.date).put("souls", g.souls);
         JSONArray deck = new JSONArray(), charms = new JSONArray(), stock = new JSONArray();
         for (Card c : g.deck)
@@ -67,7 +69,8 @@ final class SaveCodec {
         if (version < 1 || version > VERSION) throw new JSONException("Unknown save version");
         if (version == 1) {
             addSeed(o, json);
-            o.put("mode", Game.Mode.NORMAL.name()).put("date", "").put("souls", o.getLong("score"));
+            o.put("mode", Game.Mode.NORMAL.name()).put("date", "").put("souls", o.getLong("score"))
+                    .put("deckType", DeckType.STANDARD.name()).put("bareSuit", 0).put("made", o.getJSONArray("used").length()).put("firstScore", 0);
         }
         Game g = new Game(Long.parseLong(o.getString("seed")));
         g.dealing.state = Long.parseLong(o.getString("dealing"));
@@ -77,6 +80,10 @@ final class SaveCodec {
         g.date = o.getString("date");
         g.souls = o.getLong("souls");
         g.tier = o.getInt("tier");
+        g.deckType = DeckType.valueOf(o.getString("deckType"));
+        g.bareSuit = o.getInt("bareSuit");
+        g.made = o.getInt("made");
+        g.firstScore = o.getLong("firstScore");
         g.lesson = o.getInt("lesson");
         g.night = o.getInt("night");
         g.watch = o.getInt("watch");
