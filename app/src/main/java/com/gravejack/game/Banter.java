@@ -1,7 +1,10 @@
 package com.gravejack.game;
 
 import com.gravejack.game.rules.HandType;
+import com.gravejack.game.rules.StormType;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Random;
 
 /** What the Reaper says. Lines are short enough to fit his speech bubble, and never repeat back to back. */
@@ -24,6 +27,16 @@ final class Banter {
     static final String[] WON = {"Bah. Paid in full."};
     static final String[][] ALL = {HELLO, ANGRY, SINGLE, NOTHING, SMALL, GOOD, GREAT, PLAY, POOR, FAIR, RICH, SWAP, LAST, DECK, LOST, WON};
 
+    /** The named Reapers, each with lines for sitting down and for a hand being played. */
+    private static final Map<StormType, String[][]> NAMED = new EnumMap<>(StormType.class);
+    static {
+        NAMED.put(StormType.COLLECTOR, new String[][]{{"Every card has its price.", "I take coins. Many coins."}, {"Clink, clink.", "On the ledger it goes.", "Swap. Go on. Swap."}});
+        NAMED.put(StormType.TWIN, new String[][]{{"We will watch you.", "One of us is kind."}, {"He was not impressed.", "Do better. We said better.", "Again! No, again!"}});
+        NAMED.put(StormType.TAILOR, new String[][]{{"Hold still. A stitch.", "That suit does not fit."}, {"Snip.", "I will take that in.", "Out of fashion."}});
+        NAMED.put(StormType.JUDGE, new String[][]{{"All rise. Now sit.", "Three cards. No fewer."}, {"Let the record show it.", "Hm. I will allow it.", "Order! Order!"}});
+        NAMED.put(StormType.QUIET, new String[][]{{"...", "Shh."}, {"...", "Hm.", "Not telling."}});
+    }
+
     private final Random random = new Random();
     private String last = "";
 
@@ -32,6 +45,10 @@ final class Banter {
         do s = lines[random.nextInt(lines.length)]; while (lines.length > 1 && s.equals(last));
         return last = s;
     }
+
+    static String[] hello(StormType reaper) { return NAMED.get(reaper)[0]; }
+
+    static String[] play(StormType reaper) { return NAMED.get(reaper)[1]; }
 
     /** A comment on the cards the player is holding up. */
     static String[] about(HandType type, int cards) {
