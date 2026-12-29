@@ -92,6 +92,17 @@ public class SaveCodecTest {
         }
     }
 
+    /** The first saves of version 2 came before endless play, so they lack four entries. */
+    @Test
+    public void earlierVersionTwoSavesOpen() throws Exception {
+        for (int seed = 0; seed < 8; seed++) {
+            Game g = Game.newRun(seed, 1, DeckType.values()[seed % 4]);
+            JSONObject old = new JSONObject(text(g));
+            for (String key : new String[]{"twist", "locked", "usedDusts", "usedItems"}) old.remove(key);
+            assertEquals(text(g), text(read(old.toString())));
+        }
+    }
+
     private static Game start(int seed) {
         if (seed % 5 == 0) return Game.newLesson(seed);
         Game g = Game.newRun(seed, 1 + seed % 6, DeckType.values()[seed % 4]);
