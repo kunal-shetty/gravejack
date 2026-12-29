@@ -19,7 +19,7 @@ public final class Game {
     public static final String[] MOONS = {"New moon", "Waxing moon", "Full moon", "Waning moon"};
     public static final String[] MOON_EFFECTS = {"no effect", "+20 bones", "×1.5 curse", "+2 coins"};
     public static final int STORM = 2, FULL_MOON = 2;
-    public static final int NIGHTS = 5, MIN_DECK = 42, FUSE_COST = 8, CHARM_SLOTS = 5, POCKETS = 2;
+    public static final int NIGHTS = 5, MAX_LOST = 10, JUDGE_MIN = 3, FUSE_COST = 8, CHARM_SLOTS = 5, POCKETS = 2;
 
     public enum Screen { ROUND, WON, LOST, SHOP }
 
@@ -52,6 +52,7 @@ public final class Game {
     /** Every soul earned in this run. */
     public long souls;
     public int tier = 1;
+    public DeckType deckType = DeckType.STANDARD;
     /** Position in the guided first round, or -1 when it isn't running. */
     public int lesson = -1;
     public int night = 1, watch, coins = 4, moon, nextId;
@@ -62,6 +63,8 @@ public final class Game {
     public final Map<HandType, Integer> timesPlayed = new EnumMap<>(HandType.class);
     public final Set<StormType> storms = EnumSet.noneOf(StormType.class);
     public int stormSuit;
+    /** The suit the Tailor has picked for this play. */
+    public int bareSuit;
     public long best;
     public HandType bestType = HandType.HIGH;
     public boolean sortBySuit, cleared;
@@ -71,6 +74,9 @@ public final class Game {
     public long score, goal;
     public int plays, swaps, handSize, bonusBones;
     public double bonusTimes = 1;
+    /** Hands played this round, and what the first one paid. */
+    public int made;
+    public long firstScore;
     public boolean calm;
     public HandType jinx = HandType.HIGH;
     public final Set<HandType> used = EnumSet.noneOf(HandType.class);
@@ -103,10 +109,22 @@ public final class Game {
     }
 
     public static Game newRun(long seed, int tier) {
+        return newRun(seed, tier, DeckType.STANDARD);
+    }
+
+    public static Game newRun(long seed, int tier, DeckType deck) {
         Game g = new Game(seed);
         g.tier = tier;
-        for (int s = 0; s < 4; s++)
-            for (int r = 2; r <= 14; r++) g.deck.add(new Card(g.nextId++, r, s, Card.Coat.NONE));
+        g.deckType = deck;
+        g.restart(g.dealing, 4);
+        deck.fill(g, g.dealing);
+        if (deck == DeckType.HOLLOW) {
+            List<CharmType> gifts = new ArrayList<>();
+            // A mirror alone would be no gift
+            for (CharmType t : CharmType.values()) if (!t.cursed() && t != CharmType.MIRROR) gifts.add(t);
+            g.restart(g.market, 5);
+            g.charms.add(new Charm(g.market.pick(gifts)));
+        }
         g.rollStorm();
         g.startRound();
         return g;
@@ -134,7 +152,12 @@ public final class Game {
     // ---- Lookups ----
 
     public int charmSlots() {
-        return tier >= 6 ? CHARM_SLOTS - 1 : CHARM_SLOTS;
+        return CHARM_SLOTS - (tier >= 6 ? 1 : 0) - (deckType == DeckType.HOLLOW ? 1 : 0);
+    }
+
+    /** The fewest cards a deck may be cut down to. */
+    public int minDeck() {
+        return deckType.size() - MAX_LOST;
     }
 
     public int level(HandType t) {
@@ -159,6 +182,34 @@ public final class Game {
         return storm(StormType.FOG) && c.suit == stormSuit;
     }
 
+    /** True for cards of the suit the Tailor has picked. They score, but give no bones of their own. */
+    public boolean bare(Card c) {
+        return storm(StormType.TAILOR) && c.suit == bareSuit;
+    }
+
+    /** The named Reaper who holds this night, or null on a night that belongs to Death himself. */
+    public StormType reaper() {
+        for (StormType s : storms) if (s.named()) return s;
+        return null;
+    }
+
+    /** Tonight's Reaper rules, with a named Reaper's own rule first. */
+    public List<StormType> rules() {
+        List<StormType> out = new ArrayList<>(storms);
+        out.sort((a, b) -> Boolean.compare(b.named(), a.named()));
+        return out;
+    }
+
+    /** True while the Quiet One keeps the goal to himself. */
+    public boolean goalHidden() {
+        return storm(StormType.QUIET) && (screen == Screen.SHOP || screen == Screen.ROUND && plays > 1);
+    }
+
+    /** False when a Reaper would refuse a hand of this many cards. */
+    public boolean canPlay(int cards) {
+        return cards > 0 && (!storm(StormType.JUDGE) || cards >= Math.min(JUDGE_MIN, hand.size()));
+    }
+
     public HandType favourite() {
         HandType top = HandType.HIGH;
         for (HandType h : HandType.values())
@@ -168,7 +219,7 @@ public final class Game {
 
     public long goalNow() {
         double v = night <= NIGHTS ? GOALS[night - 1] : GOALS[NIGHTS - 1] * Math.pow(ENDLESS, night - NIGHTS);
-        double t = v * WATCH_FACTOR[watch] * (tier >= 2 ? 1.2 : 1);
+        double t = v * WATCH_FACTOR[watch] * (tier >= 2 ? 1.2 : 1) * deckType.debt;
         double p = Math.pow(10, Math.max(1, Math.floor(Math.log10(t)) - 1));
         return Math.round(Math.round(t / p) * p);
     }
@@ -212,17 +263,42 @@ public final class Game {
     private void rollStorm() {
         restart(reaping, 1);
         List<StormType> pool = new ArrayList<>();
-        for (StormType s : StormType.values()) if (s != StormType.LONG && !storms.contains(s)) pool.add(s);
+        StormType named = night == 1 ? null : namedFor(night);
+        for (StormType s : StormType.values())
+            if (s.ordinal() < StormType.LONG.ordinal() && !storms.contains(s)
+                    && !(s == StormType.STILL && named == StormType.COLLECTOR)) pool.add(s); // no swaps would leave him nothing to take
         reaping.shuffle(pool);
         storms.clear();
-        int more = tier >= 4 ? 1 : 0;
-        if (night == NIGHTS) {
-            storms.add(StormType.LONG);
-            storms.addAll(pool.subList(0, 1 + more));
-        } else {
-            storms.addAll(pool.subList(0, more + (night < 3 ? 1 : night < NIGHTS ? 2 : 3)));
+        int others = night == 2 ? 0 : night > NIGHTS ? 2 : 1;
+        storms.addAll(pool.subList(0, others + (tier >= 4 ? 1 : 0)));
+        if (named != null) storms.add(named);
+        if (night == NIGHTS) storms.add(StormType.LONG);
+        stormSuit = reaping.pick(suits());
+    }
+
+    /** The named Reapers take turns in an order set by the seed, so none comes back until all have been. */
+    private StormType namedFor(int night) {
+        List<StormType> order = new ArrayList<>();
+        for (StormType s : StormType.values()) if (s.named()) order.add(s);
+        new Rng(Rng.seed(seed, 6)).shuffle(order);
+        return order.get((night - 2) % order.size());
+    }
+
+    /** The suits in the deck, in a fixed order. */
+    private List<Integer> suits() {
+        List<Integer> out = new ArrayList<>();
+        for (int s = 0; s < 4; s++) for (Card c : deck) if (c.suit == s) {
+            out.add(s);
+            break;
         }
-        stormSuit = reaping.nextInt(4);
+        return out;
+    }
+
+    /** The Tailor moves on to another suit. */
+    private void cutSuit() {
+        List<Integer> suits = suits();
+        if (suits.size() > 1) suits.remove((Integer) bareSuit);
+        bareSuit = reaping.pick(suits);
     }
 
     public void startRound() {
@@ -233,7 +309,10 @@ public final class Game {
         jinx = favourite();
         bonusBones = 0;
         bonusTimes = 1;
+        made = 0;
+        firstScore = 0;
         used.clear();
+        if (storm(StormType.TAILOR)) cutSuit();
         plays = 4 + count(CharmType.CLOCK) - count(CharmType.XBELL);
         swaps = storm(StormType.STILL) ? 0 : fullSwaps();
         handSize = 8 + count(CharmType.BAG) - 2 * count(CharmType.XCHAIN);
@@ -247,7 +326,7 @@ public final class Game {
     }
 
     private int fullSwaps() {
-        return Math.max(0, 3 - 2 * count(CharmType.XGLASS));
+        return Math.max(0, 3 + (deckType == DeckType.PAUPER ? 1 : 0) - 2 * count(CharmType.XGLASS));
     }
 
     /** Storm rules that put charms to sleep. */
@@ -285,6 +364,7 @@ public final class Game {
      * before any animation starts.
      */
     public ScoreResult play(List<Card> cards) {
+        if (!canPlay(cards.size())) throw new IllegalArgumentException("This hand is refused");
         for (Charm c : charms)
             for (Charm p : c.parts()) if (p.type == CharmType.CANDLE && !c.asleep) p.growth++;
         ScoreResult r = Scorer.score(this, cards);
@@ -292,6 +372,7 @@ public final class Game {
         souls += r.total;
         coins += r.coins;
         plays--;
+        if (made++ == 0) firstScore = r.total;
         used.add(r.type);
         timesPlayed.put(r.type, timesPlayed.getOrDefault(r.type, 0) + 1);
         moon = (moon + 1) % 4;
@@ -317,6 +398,7 @@ public final class Game {
         if (plays > 0) {
             r.drawn.addAll(fill());
             doze();
+            if (storm(StormType.TAILOR)) cutSuit();
         }
         if (plays <= 0 || hand.isEmpty()) screen = Screen.LOST;
         return r;
@@ -325,6 +407,7 @@ public final class Game {
     /** Throws cards away and returns the ids of the new ones. */
     public List<Integer> swap(List<Card> cards) {
         swaps--;
+        if (storm(StormType.COLLECTOR)) coins = Math.max(0, coins - cards.size());
         moon = (moon + 1) % 4;
         for (Charm c : charms)
             for (Charm p : c.parts()) if (p.type == CharmType.YARN) p.growth += 3 * cards.size();
@@ -431,7 +514,7 @@ public final class Game {
         do wick = market.pick(HandType.values()); while (wick == HandType.FIVE);
         stock.add(new Offer(null, null, wick, null, 0));
         DustType dust;
-        do dust = market.pick(DustType.values()); while (dust == DustType.SNUFF && deck.size() < MIN_DECK + 2);
+        do dust = market.pick(DustType.values()); while (dust == DustType.SNUFF && deck.size() < minDeck() + DustType.SNUFF.max);
         stock.add(new Offer(null, null, null, dust, market.nextInt(4)));
     }
 
