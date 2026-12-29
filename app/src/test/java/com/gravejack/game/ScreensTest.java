@@ -16,11 +16,13 @@ import android.os.ParcelFileDescriptor;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.TextView;
 
 import com.gravejack.game.rules.Card;
 import com.gravejack.game.rules.Charm;
 import com.gravejack.game.rules.CharmType;
 import com.gravejack.game.rules.Daily;
+import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.ItemType;
@@ -211,6 +213,8 @@ public class ScreensTest {
         idle(1500);
         shot(t.getWindow().getDecorView(), "15-title-records");
         t.findViewById(R.id.fresh).performClick();
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "26-decks");
+        tap(ShadowDialog.getLatestDialog(), DeckType.STANDARD.label + "\n" + DeckType.STANDARD.text);
         shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "16-tiers");
         assertEquals(3, store.unlocked());
     }
@@ -274,6 +278,34 @@ public class ScreensTest {
         assertEquals(321, store.daily(before.toString()).souls);
         assertNull(store.daily(LocalDate.now().toString()));
         assertEquals(LocalDate.now().toString(), store.load().date);
+    }
+
+    /** Each named Reaper warns the player in the market, then sits down in his own robe. */
+    @Test
+    public void namedReapers() throws Exception {
+        store.flag("market-seen", true);
+        for (StormType named : StormType.values()) {
+            if (!named.named()) continue;
+            Game g = loaded();
+            g.storms.clear();
+            g.storms.add(named);
+            g.storms.add(StormType.HAIL);
+            g.screen = Game.Screen.SHOP;
+            store.save(g);
+            MarketActivity m = Robolectric.setupActivity(MarketActivity.class);
+            press(m, R.id.start);
+            idle(700);
+            shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "27-warning-" + named.name().toLowerCase());
+            tap(ShadowDialog.getLatestDialog(), "Sit down");
+            GameActivity a = Robolectric.setupActivity(GameActivity.class);
+            idle(1500);
+            assertEquals(named.label, ((TextView) a.findViewById(R.id.title)).getText().toString());
+            hand(a).getChildAt(0).performClick();
+            idle(300);
+            assertEquals("only the Judge refuses one card", named != StormType.JUDGE, a.findViewById(R.id.play).isEnabled());
+            assertEquals("only the Quiet One hides the goal", named == StormType.QUIET, a.findViewById(R.id.table).getContentDescription().toString().contains("owed: ?"));
+            shot(a.getWindow().getDecorView(), "28-" + named.name().toLowerCase());
+        }
     }
 
     @Test
