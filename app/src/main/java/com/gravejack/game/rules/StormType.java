@@ -31,6 +31,11 @@ public enum StormType {
         return ordinal() > LONG.ordinal();
     }
 
+    /** The rule outside any run. */
+    public String text() {
+        return text;
+    }
+
     public String describe(Game g) {
         if (this == TAILOR && g.storm(TAILOR) && g.screen != Game.Screen.SHOP) return Card.SUITS[g.bareSuit] + " cards give no bones. The suit changes each play";
         if (this == FOG) return Card.SUITS[g.stormSuit] + " cards score nothing";
