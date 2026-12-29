@@ -72,8 +72,10 @@ final class SaveCodec {
         if (version == 1) {
             addSeed(o, json);
             o.put("mode", Game.Mode.NORMAL.name()).put("date", "").put("souls", o.getLong("score"))
-                    .put("deckType", DeckType.STANDARD.name()).put("bareSuit", 0).put("made", o.getJSONArray("used").length()).put("firstScore", 0)
-                    .put("twist", "").put("locked", new JSONArray()).put("usedDusts", new JSONArray()).put("usedItems", new JSONArray());
+                    .put("deckType", DeckType.STANDARD.name()).put("bareSuit", 0).put("made", o.getJSONArray("used").length()).put("firstScore", 0);
+        }
+        if (!o.has("twist")) { // written before endless play was added
+            o.put("twist", "").put("locked", new JSONArray()).put("usedDusts", new JSONArray()).put("usedItems", new JSONArray());
         }
         Game g = new Game(Long.parseLong(o.getString("seed")));
         g.dealing.state = Long.parseLong(o.getString("dealing"));
