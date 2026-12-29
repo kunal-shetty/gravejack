@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.gravejack.game.rules.Careless;
+import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
 
 import org.json.JSONArray;
@@ -90,7 +91,7 @@ public class SaveCodecTest {
     }
 
     private static Game start(int seed) {
-        return seed % 5 == 0 ? Game.newLesson(seed) : Game.newRun(seed, 1 + seed % 6);
+        return seed % 5 == 0 ? Game.newLesson(seed) : Game.newRun(seed, 1 + seed % 6, DeckType.values()[seed % 4]);
     }
 
     private static Game read(String json) {
