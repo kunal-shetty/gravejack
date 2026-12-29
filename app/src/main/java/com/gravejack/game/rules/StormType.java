@@ -11,7 +11,13 @@ public enum StormType {
     JINX("Jinx", ""),
     THIEF("Grave Robber", "your priciest relic is silenced"),
     /** Only appears on the final night. */
-    LONG("The Long Dark", "a random relic sleeps each play");
+    LONG("The Long Dark", "a random relic sleeps each play"),
+    // The named Reapers. One of them brings his own rule to every night after the first.
+    COLLECTOR("The Collector", "takes a coin for every card you swap"),
+    TWIN("The Twin", "your second play must beat your first, or it scores nothing"),
+    TAILOR("The Tailor", "one suit gives no bones, and it changes each play"),
+    JUDGE("The Judge", "refuses hands of fewer than 3 cards"),
+    QUIET("The Quiet One", "hides what you owe until your last play");
 
     public final String label;
     private final String text;
@@ -21,7 +27,12 @@ public enum StormType {
         this.text = text;
     }
 
+    public boolean named() {
+        return ordinal() > LONG.ordinal();
+    }
+
     public String describe(Game g) {
+        if (this == TAILOR && g.storm(TAILOR) && g.screen != Game.Screen.SHOP) return Card.SUITS[g.bareSuit] + " cards give no bones. The suit changes each play";
         if (this == FOG) return Card.SUITS[g.stormSuit] + " cards score nothing";
         if (this == JINX) {
             HandType h = g.watch == Game.STORM && g.screen != Game.Screen.SHOP ? g.jinx : g.favourite();
