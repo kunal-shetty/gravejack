@@ -22,7 +22,10 @@ public final class Careless {
             List<Card> some = new ArrayList<>(g.hand.subList(0, 1 + r.nextInt(most)));
             if (!g.pocket.isEmpty() && g.canUse(g.pocket.get(0), some.size())) g.useItem(0, some);
             else if (g.swaps > 0 && r.nextBoolean()) g.swap(some);
-            else g.play(some);
+            else {
+                while (!g.canPlay(some.size())) some = new ArrayList<>(g.hand.subList(0, some.size() + 1));
+                g.play(some);
+            }
         } else if (g.screen == Game.Screen.WON) {
             g.openShop();
             markets++;
