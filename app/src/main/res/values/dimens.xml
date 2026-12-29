@@ -8,4 +8,8 @@
     <dimen name="side">146dp</dimen>
     <dimen name="head_button">40dp</dimen>
     <dimen name="coach_text">15sp</dimen>
+    <!-- The title screen on the shortest phones. Taller ones are in values-h340dp. -->
+    <dimen name="title_height">50dp</dimen>
+    <dimen name="tagline_text">16sp</dimen>
+    <dimen name="title_gap">6dp</dimen>
 </resources>
