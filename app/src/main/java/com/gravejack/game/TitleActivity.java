@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.View;
 
 import com.gravejack.game.rules.Daily;
+import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.view.LiveTextView;
 
@@ -21,8 +22,7 @@ public class TitleActivity extends BaseActivity {
         findViewById(R.id.resume).setOnClickListener(v -> resume(game));
         findViewById(R.id.fresh).setOnClickListener(v -> {
             if (store.runs() == 0) replacing(() -> begin(Game.newLesson(Store.freshSeed())));
-            else if (store.unlocked() > 1) tiers();
-            else replacing(() -> begin(Game.newRun(Store.freshSeed())));
+            else decks();
         });
         findViewById(R.id.learn).setOnClickListener(v -> replacing(() -> begin(Game.newLesson(Store.freshSeed()))));
         findViewById(R.id.daily).setOnClickListener(v -> daily());
@@ -76,14 +76,26 @@ public class TitleActivity extends BaseActivity {
                 .button("Cancel", false, null).button("Start over", true, start), true);
     }
 
-    private void tiers() {
+    private void decks() {
+        Sheet s = new Sheet(this, "Choose a deck");
+        for (DeckType d : DeckType.values()) {
+            if (d.ordinal() % 2 == 0) s.row();
+            s.button(twoLines(d.label, d.text), d == DeckType.STANDARD, () -> {
+                if (store.unlocked() > 1) tiers(d);
+                else replacing(() -> begin(Game.newRun(Store.freshSeed(), 1, d)));
+            });
+        }
+        show(s, true);
+    }
+
+    private void tiers(DeckType deck) {
         Sheet s = new Sheet(this, "Choose a bargain").text("Each tier keeps the rules of the tiers above it. Win to unlock the next.", R.color.soft, 18);
         for (int t = 1; t <= Game.TIERS.length; t++) {
             int tier = t;
             boolean on = t <= store.unlocked();
             if (t % 2 == 1) s.row();
             s.button(twoLines("Tier " + t, on ? Game.TIERS[t - 1] : "Locked"), t == store.unlocked(), on,
-                    () -> replacing(() -> begin(Game.newRun(Store.freshSeed(), tier))));
+                    () -> replacing(() -> begin(Game.newRun(Store.freshSeed(), tier, deck))));
         }
         show(s, true);
     }
