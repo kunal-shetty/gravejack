@@ -1,6 +1,7 @@
 package com.gravejack.game.rules;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -23,8 +24,11 @@ public final class Game {
 
     public enum Screen { ROUND, WON, LOST, SHOP }
 
-    /** A daily run is the one scored attempt at a day's deal. Practice is any later try at the same deal. */
-    public enum Mode { NORMAL, DAILY, PRACTICE }
+    /**
+     * A daily run is the one scored attempt at a day's deal. Practice is any later try at the same deal.
+     * An endless run has no last night, only a record.
+     */
+    public enum Mode { NORMAL, DAILY, PRACTICE, ENDLESS }
 
     public static final class PayLine {
         public final String label;
@@ -59,9 +63,16 @@ public final class Game {
     public final List<Card> deck = new ArrayList<>();
     public final List<Charm> charms = new ArrayList<>();
     public final List<ItemType> pocket = new ArrayList<>();
+    /** Relics the player has not unlocked, which this run never offers. */
+    public final Set<CharmType> locked = EnumSet.noneOf(CharmType.class);
+    /** Dusts and pocket items used at some point in this run. */
+    public final Set<DustType> usedDusts = EnumSet.noneOf(DustType.class);
+    public final Set<ItemType> usedItems = EnumSet.noneOf(ItemType.class);
     public final Map<HandType, Integer> levels = new EnumMap<>(HandType.class);
     public final Map<HandType, Integer> timesPlayed = new EnumMap<>(HandType.class);
     public final Set<StormType> storms = EnumSet.noneOf(StormType.class);
+    /** What endless play has changed, or null. */
+    public TwistType twist;
     public int stormSuit;
     /** The suit the Tailor has picked for this play. */
     public int bareSuit;
@@ -113,7 +124,12 @@ public final class Game {
     }
 
     public static Game newRun(long seed, int tier, DeckType deck) {
+        return newRun(seed, tier, deck, EnumSet.noneOf(CharmType.class));
+    }
+
+    public static Game newRun(long seed, int tier, DeckType deck, Set<CharmType> locked) {
         Game g = new Game(seed);
+        g.locked.addAll(locked);
         g.tier = tier;
         g.deckType = deck;
         g.restart(g.dealing, 4);
@@ -121,7 +137,7 @@ public final class Game {
         if (deck == DeckType.HOLLOW) {
             List<CharmType> gifts = new ArrayList<>();
             // A mirror alone would be no gift
-            for (CharmType t : CharmType.values()) if (!t.cursed() && t != CharmType.MIRROR) gifts.add(t);
+            for (CharmType t : CharmType.values()) if (!t.cursed() && t != CharmType.MIRROR && !locked.contains(t)) gifts.add(t);
             g.restart(g.market, 5);
             g.charms.add(new Charm(g.market.pick(gifts)));
         }
@@ -219,7 +235,7 @@ public final class Game {
 
     public long goalNow() {
         double v = night <= NIGHTS ? GOALS[night - 1] : GOALS[NIGHTS - 1] * Math.pow(ENDLESS, night - NIGHTS);
-        double t = v * WATCH_FACTOR[watch] * (tier >= 2 ? 1.2 : 1) * deckType.debt;
+        double t = v * WATCH_FACTOR[watch] * (tier >= 2 ? 1.2 : 1) * deckType.debt * Math.pow(1.25, count(CharmType.XDEBT)) * (twist == TwistType.SHADOWS ? 1.25 : 1);
         double p = Math.pow(10, Math.max(1, Math.floor(Math.log10(t)) - 1));
         return Math.round(Math.round(t / p) * p);
     }
@@ -241,6 +257,19 @@ public final class Game {
     /** True while the run stands at its final victory, with nothing left to play unless it goes on. */
     public boolean won() {
         return screen == Screen.WON && finalWin();
+    }
+
+    /** True in an endless run, and in any other run once it goes on past its victory. */
+    public boolean endless() {
+        return mode == Mode.ENDLESS || night > NIGHTS;
+    }
+
+    public String moonEffect() {
+        return twist != TwistType.MOON ? MOON_EFFECTS[moon] : moon == FULL_MOON ? "×3 curse" : "no effect";
+    }
+
+    public int price(Offer o) {
+        return o.cost() + (twist == TwistType.FAIR ? 1 : 0);
     }
 
     /** Whole nights survived so far. */
@@ -274,6 +303,7 @@ public final class Game {
         if (named != null) storms.add(named);
         if (night == NIGHTS) storms.add(StormType.LONG);
         stormSuit = reaping.pick(suits());
+        if (endless() && night % 3 == 0) twist = twistFor(night);
     }
 
     /** The named Reapers take turns in an order set by the seed, so none comes back until all have been. */
@@ -282,6 +312,12 @@ public final class Game {
         for (StormType s : StormType.values()) if (s.named()) order.add(s);
         new Rng(Rng.seed(seed, 6)).shuffle(order);
         return order.get((night - 2) % order.size());
+    }
+
+    private TwistType twistFor(int night) {
+        List<TwistType> order = new ArrayList<>(Arrays.asList(TwistType.values()));
+        new Rng(Rng.seed(seed, 7)).shuffle(order);
+        return order.get((night / 3 - 1) % order.size());
     }
 
     /** The suits in the deck, in a fixed order. */
@@ -313,9 +349,9 @@ public final class Game {
         firstScore = 0;
         used.clear();
         if (storm(StormType.TAILOR)) cutSuit();
-        plays = 4 + count(CharmType.CLOCK) - count(CharmType.XBELL);
+        plays = 4 + count(CharmType.CLOCK) - count(CharmType.XBELL) - (twist == TwistType.VEIL ? 1 : 0);
         swaps = storm(StormType.STILL) ? 0 : fullSwaps();
-        handSize = 8 + count(CharmType.BAG) - 2 * count(CharmType.XCHAIN);
+        handSize = 8 + count(CharmType.BAG) - 2 * count(CharmType.XCHAIN) + (twist == TwistType.GRAVE ? 2 : 0);
         draw.clear();
         draw.addAll(deck);
         restart(dealing, 2);
@@ -326,7 +362,7 @@ public final class Game {
     }
 
     private int fullSwaps() {
-        return Math.max(0, 3 + (deckType == DeckType.PAUPER ? 1 : 0) - 2 * count(CharmType.XGLASS));
+        return Math.max(0, 3 + (deckType == DeckType.PAUPER ? 1 : 0) + count(CharmType.GLOVES) - (twist == TwistType.GRAVE ? 1 : 0) - 2 * count(CharmType.XGLASS));
     }
 
     /** Storm rules that put charms to sleep. */
@@ -428,7 +464,9 @@ public final class Game {
 
     /** Uses a pocket item and returns the ids of any cards drawn. */
     public List<Integer> useItem(int slot, List<Card> selected) {
-        switch (pocket.remove(slot)) {
+        ItemType used = pocket.remove(slot);
+        usedItems.add(used);
+        switch (used) {
             case MOONSTONE:
                 moon = FULL_MOON;
                 break;
@@ -465,9 +503,11 @@ public final class Game {
     public List<PayLine> payout() {
         List<PayLine> out = new ArrayList<>();
         out.add(new PayLine(WATCHES[watch] + " survived", new int[]{4, 5, 7}[watch]));
-        if (plays > 0 && tier < 5) out.add(new PayLine("Unused plays", plays));
+        boolean vow = count(CharmType.XVOW) > 0;
+        if (plays > 0 && tier < 5 && !vow) out.add(new PayLine("Unused plays", plays));
         int interest = Math.min(tier >= 3 ? 2 : 5, coins / 5);
-        if (interest > 0) out.add(new PayLine("Interest, 1 for every 5 coins", interest));
+        if (interest > 0 && !vow) out.add(new PayLine("Interest, 1 for every 5 coins", interest));
+        if (twist == TwistType.SHADOWS) out.add(new PayLine(TwistType.SHADOWS.label, 4));
         int tooth = count(CharmType.TOOTH), rust = count(CharmType.XCOIN);
         if (tooth > 0) out.add(new PayLine("Gold Tooth", 4 * tooth));
         if (rust > 0) out.add(new PayLine("Cursed Coin", -4 * rust));
@@ -476,35 +516,38 @@ public final class Game {
 
     /** True once the last storm of the last night is beaten for the first time. */
     public boolean finalWin() {
-        return night == NIGHTS && watch == STORM && !cleared;
+        return mode != Mode.ENDLESS && night == NIGHTS && watch == STORM && !cleared;
     }
 
     public void openShop() {
         if (finalWin()) cleared = true;
         for (PayLine p : payout()) coins += p.coins;
         coins = Math.max(0, coins);
-        for (Charm c : charms) c.asleep = false;
+        for (Charm c : charms) {
+            c.asleep = false;
+            for (Charm p : c.parts()) if (p.type == CharmType.URN) p.growth += 4;
+        }
         screen = Screen.SHOP;
         hand.clear(); // market dusts can remove cards, so nothing may point at last round's
         draw.clear();
         restockCost = 3;
         fusedHere = false;
         restart(market, 3);
-        fillStock();
         if (++watch > STORM) {
             watch = 0;
             night++;
             rollStorm();
         }
+        fillStock(); // after a new night begins, because its twist may change the market
     }
 
     private void fillStock() {
         List<CharmType> good = new ArrayList<>(), bad = new ArrayList<>();
-        for (CharmType t : CharmType.values()) if (count(t) == 0) (t.cursed() ? bad : good).add(t);
+        for (CharmType t : CharmType.values()) if (count(t) == 0 && !locked.contains(t)) (t.cursed() ? bad : good).add(t);
         market.shuffle(good);
         market.shuffle(bad);
         stock.clear();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < (twist == TwistType.FAIR ? 5 : 3); i++) {
             boolean curse = i == 2 && !bad.isEmpty() && market.nextDouble() < 0.45;
             List<CharmType> from = curse ? bad : good;
             if (!from.isEmpty()) stock.add(new Offer(from.remove(from.size() - 1), null, null, null, 0));
@@ -519,7 +562,7 @@ public final class Game {
     }
 
     public boolean canBuy(Offer o) {
-        return !o.sold && coins >= o.cost()
+        return !o.sold && coins >= price(o)
                 && (o.charm == null || charms.size() < charmSlots())
                 && (o.item == null || pocket.size() < POCKETS);
     }
@@ -527,7 +570,7 @@ public final class Game {
     public boolean buy(int slot) {
         Offer o = stock.get(slot);
         if (!canBuy(o)) return false;
-        coins -= o.cost();
+        coins -= price(o);
         o.sold = true;
         if (o.charm != null) charms.add(new Charm(o.charm));
         else if (o.item != null) pocket.add(o.item);
@@ -546,6 +589,7 @@ public final class Game {
 
     public void applyDust(Set<Integer> ids) {
         Offer o = stock.get(pendingDust);
+        if (!ids.isEmpty()) usedDusts.add(o.dust);
         for (int id : ids) {
             Card c = card(id);
             switch (o.dust) {
