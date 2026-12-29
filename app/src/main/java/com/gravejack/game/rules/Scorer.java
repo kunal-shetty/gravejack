@@ -30,11 +30,14 @@ public final class Scorer {
         t.curse = g.baseCurse(hand.type);
 
         List<List<Charm>> live = new ArrayList<>();
-        int extra = 0;
+        int extra = 0, encore = 0;
         for (int i = 0; i < g.charms.size(); i++) {
             List<Charm> powers = powers(g, i);
             live.add(powers);
-            for (Charm p : powers) if (p.type == CharmType.WHISTLE) extra += 2;
+            for (Charm p : powers) {
+                if (p.type == CharmType.WHISTLE) extra += 2;
+                if (p.type == CharmType.HEARSE) encore++;
+            }
         }
 
         for (int n = 0; n < hand.scoring.size(); n++) {
@@ -44,7 +47,8 @@ public final class Scorer {
                 t.say(ScoreStep.Kind.NOTE, "Fogged");
                 continue;
             }
-            for (int rep = 0; rep <= (n == 0 ? extra : 0); rep++) {
+            int again = (n == 0 ? extra : 0) + (n == hand.scoring.size() - 1 ? encore : 0);
+            for (int rep = 0; rep <= again; rep++) {
                 t.from(ScoreStep.Source.CARD, -1, c.id);
                 if (g.bare(c)) t.say(ScoreStep.Kind.NOTE, "No bones");
                 else t.addBones(c.pips() + (c.coat == Card.Coat.WAXED ? 40 : 0));
@@ -70,13 +74,19 @@ public final class Scorer {
         if (g.bonusTimes > 1) t.timesCurse(g.bonusTimes);
 
         t.from(ScoreStep.Source.MOON, -1, -1);
-        if (!g.moonOff()) {
+        if (g.twist == TwistType.MOON) {
+            if (g.moon == Game.FULL_MOON && !g.moonOff()) t.timesCurse(3);
+        } else if (!g.moonOff()) {
             if (g.moon == 1) t.addBones(20);
             if (g.moon == Game.FULL_MOON) t.timesCurse(1.5);
             if (g.moon == 3) {
                 r.coins = 2;
                 t.say(ScoreStep.Kind.NOTE, "+2 coins");
             }
+        }
+        if (g.twist == TwistType.VEIL) {
+            t.from(ScoreStep.Source.STORM, -1, -1);
+            t.timesCurse(1.5);
         }
         if (g.storm(StormType.JINX) && hand.type == g.jinx) {
             t.from(ScoreStep.Source.STORM, -1, -1);
