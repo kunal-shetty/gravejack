@@ -44,6 +44,11 @@ public enum HandType {
         return this == STRAIGHT || this == SFLUSH;
     }
 
+    /** True for hands in which all five cards score. */
+    public boolean usesFive() {
+        return this == FIVE || this == FULL || hasStraight() || hasFlush();
+    }
+
     public boolean hasFlush() {
         return this == FLUSH || this == SFLUSH;
     }
