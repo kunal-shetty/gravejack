@@ -40,9 +40,8 @@ public class MarketActivity extends BaseActivity {
             render();
         });
         findViewById(R.id.start).setOnClickListener(v -> {
-            game.startRound();
-            store.save(game);
-            go(GameActivity.class);
+            if (game.watch == Game.STORM) warn();
+            else start();
         });
         render();
         if (game.pendingDust >= 0) dust();
@@ -55,9 +54,23 @@ public class MarketActivity extends BaseActivity {
         }
     }
 
+    private void start() {
+        game.startRound();
+        store.save(game);
+        go(GameActivity.class);
+    }
+
+    /** Shows who holds the next round, while there is still time to shop. */
+    private void warn() {
+        show(new Sheet(this, watchName() + " waits")
+                .view(picture(reaperArt(game.reaper())), (int) (112 * dp), (int) (112 * dp))
+                .text(reaperRules(), R.color.blood, 19)
+                .button("Not yet", false, null).button("Sit down", true, this::start), true);
+    }
+
     private void render() {
         store.save(game);
-        header("Night market", "Next: " + Game.WATCHES[game.watch] + ", " + number(game.goalNow()) + " souls");
+        header("Night market", "Next: " + watchName() + ", " + (game.goalHidden() ? "debt unknown" : number(game.goalNow()) + " souls"));
         charmRow(this::inspect);
         LinearLayout list = findViewById(R.id.stock);
         list.removeAllViews();
@@ -68,10 +81,10 @@ public class MarketActivity extends BaseActivity {
         for (ItemType t : game.pocket) pockets.append(pockets.length() == 0 ? "" : ", ").append(t.label);
         text(R.id.notes, (full ? "Your relic slots are full. Tap a relic to sell or fuse it." : "Tap a relic above to move, sell or fuse it.")
                 + "\nPockets: " + (pockets.length() == 0 ? "empty" : pockets) + (game.pocket.size() >= Game.POCKETS ? " (full)" : "")
-                + "\n\nThe Reaper’s rules on night " + game.night + "\n" + reaperRules());
+                + "\n\n" + (game.reaper() == null ? "The Reaper’s" : game.reaper().label + "’s") + " rules on night " + game.night + "\n" + reaperRules());
         text(R.id.restock, twoLines("Restock", game.restockCost + " coins"));
         enable(findViewById(R.id.restock), game.coins >= game.restockCost);
-        text(R.id.start, twoLines("Start " + Game.WATCHES[game.watch], nightName()));
+        text(R.id.start, twoLines("Start " + watchName(), nightName()));
     }
 
     private View offer(LinearLayout list, int slot) {
@@ -110,7 +123,7 @@ public class MarketActivity extends BaseActivity {
         grid.setColumnCount(columns);
         int w = (int) Math.min(70 * dp, (getResources().getDisplayMetrics().widthPixels * 0.72f - 90 * dp) / columns);
         for (int id : game.pendingCards) {
-            CardView c = new CardView(this, game.card(id), false);
+            CardView c = new CardView(this, game.card(id), null);
             c.setSelected(picked.contains(id));
             c.setTranslationY(c.isSelected() ? -5 * dp : 0);
             c.setOnClickListener(x -> {
