@@ -20,7 +20,7 @@ public class RandomRunsTest {
         int markets = 0, fusions = 0, dusts = 0, items = 0;
         for (int seed = 0; seed < 3000; seed++) {
             Random r = new Random(seed);
-            Game g = Game.newRun(seed);
+            Game g = Game.newRun(seed, 1 + seed % 6, DeckType.values()[seed % 4]);
             for (int step = 0; step < 600 && g.screen != Game.Screen.LOST; step++) {
                 if (g.screen == Game.Screen.ROUND) {
                     if (r.nextInt(4) == 0) g.goal = Math.min(g.goal, 50); // helps weak play reach later nights
@@ -31,7 +31,10 @@ public class RandomRunsTest {
                         g.useItem(0, some);
                         items++;
                     } else if (g.swaps > 0 && r.nextBoolean()) g.swap(some);
-                    else g.play(some);
+                    else {
+                        while (!g.canPlay(some.size())) some = new ArrayList<>(g.hand.subList(0, some.size() + 1));
+                        g.play(some);
+                    }
                     if (!g.charms.isEmpty()) {
                         int n = g.charms.size();
                         assertFalse("no selling mid-round", g.screen == Game.Screen.ROUND && g.sell(0));
@@ -54,7 +57,7 @@ public class RandomRunsTest {
                         Charm c = g.charms.get(0);
                         assertFalse("one curse per fusion", c.type.cursed() && c.fused.type.cursed());
                     }
-                    if (g.charms.size() == 5) g.sell(r.nextInt(5));
+                    if (g.charms.size() == g.charmSlots()) g.sell(r.nextInt(g.charms.size()));
                     g.restock();
                     g.startRound();
                 }
@@ -67,8 +70,8 @@ public class RandomRunsTest {
     private static void valid(int seed, Game g) {
         String at = "seed " + seed;
         assertTrue(at, g.coins >= 0);
-        assertTrue(at, g.deck.size() >= Game.MIN_DECK);
-        assertTrue(at, g.charms.size() <= Game.CHARM_SLOTS && g.pocket.size() <= Game.POCKETS);
+        assertTrue(at, g.deck.size() >= g.minDeck());
+        assertTrue(at, g.charms.size() <= g.charmSlots() && g.pocket.size() <= Game.POCKETS);
         assertTrue(at, g.moon >= 0 && g.moon < 4 && g.swaps >= 0 && g.plays >= 0);
         Set<Integer> ids = new HashSet<>();
         for (Card c : g.deck) assertTrue(at, ids.add(c.id));
