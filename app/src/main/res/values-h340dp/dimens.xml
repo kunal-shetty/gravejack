@@ -5,4 +5,7 @@
     <dimen name="hand_text">22sp</dimen>
     <dimen name="hand">98dp</dimen>
     <dimen name="deck">88dp</dimen>
+    <dimen name="title_height">68dp</dimen>
+    <dimen name="tagline_text">20sp</dimen>
+    <dimen name="title_gap">14dp</dimen>
 </resources>
