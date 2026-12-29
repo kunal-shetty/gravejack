@@ -3,9 +3,11 @@ package com.gravejack.game;
 import android.os.Bundle;
 import android.view.View;
 
+import com.gravejack.game.rules.Achievement;
 import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
+import com.gravejack.game.rules.Progress;
 import com.gravejack.game.view.LiveTextView;
 
 import java.io.IOException;
@@ -21,11 +23,12 @@ public class TitleActivity extends BaseActivity {
         ((LiveTextView) findViewById(R.id.title)).setTrails();
         findViewById(R.id.resume).setOnClickListener(v -> resume(game));
         findViewById(R.id.fresh).setOnClickListener(v -> {
-            if (store.runs() == 0) replacing(() -> begin(Game.newLesson(Store.freshSeed())));
+            if (store.runs() == 0) replacing(() -> begin(lesson()));
             else decks();
         });
-        findViewById(R.id.learn).setOnClickListener(v -> replacing(() -> begin(Game.newLesson(Store.freshSeed()))));
+        findViewById(R.id.learn).setOnClickListener(v -> replacing(() -> begin(lesson())));
         findViewById(R.id.daily).setOnClickListener(v -> daily());
+        findViewById(R.id.book).setOnClickListener(v -> go(BookActivity.class));
         findViewById(R.id.credits).setOnClickListener(v -> credits());
     }
 
@@ -78,11 +81,13 @@ public class TitleActivity extends BaseActivity {
 
     private void decks() {
         Sheet s = new Sheet(this, "Choose a deck");
+        Progress progress = store.progress();
         for (DeckType d : DeckType.values()) {
             if (d.ordinal() % 2 == 0) s.row();
-            s.button(twoLines(d.label, d.text), d == DeckType.STANDARD, () -> {
-                if (store.unlocked() > 1) tiers(d);
-                else replacing(() -> begin(Game.newRun(Store.freshSeed(), 1, d)));
+            boolean on = progress.open(d);
+            s.button(twoLines(d.label, on ? d.text : "Locked. " + Achievement.opening(d).text + " to open it"), d == DeckType.STANDARD, on, () -> {
+                if (progress.earned.contains(Achievement.FREE)) tiers(d);
+                else replacing(() -> begin(deal(1, d, Game.Mode.NORMAL)));
             });
         }
         show(s, true);
@@ -95,8 +100,11 @@ public class TitleActivity extends BaseActivity {
             boolean on = t <= store.unlocked();
             if (t % 2 == 1) s.row();
             s.button(twoLines("Tier " + t, on ? Game.TIERS[t - 1] : "Locked"), t == store.unlocked(), on,
-                    () -> replacing(() -> begin(Game.newRun(Store.freshSeed(), tier, deck))));
+                    () -> replacing(() -> begin(deal(tier, deck, Game.Mode.NORMAL))));
         }
+        int night = store.progress().endlessNight;
+        s.row().button(twoLines("Endless", "Tier 1 with no last night. " + (night == 0 ? "How far can you get?" : "Your record is night " + night)), false,
+                () -> replacing(() -> begin(deal(1, deck, Game.Mode.ENDLESS))));
         show(s, true);
     }
 
