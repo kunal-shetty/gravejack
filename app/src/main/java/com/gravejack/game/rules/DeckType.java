@@ -5,7 +5,7 @@ public enum DeckType {
     STANDARD("Standard", "All 52 cards", 1),
     PAUPER("Pauper’s Deck", "No J, Q or K, but one more swap. You owe a little more", 1.2),
     BLOOD("Blood Oath", "Only Blood and Skull, two of every card. You owe far more", 1.6),
-    HOLLOW("Hollow Deck", "10 cards and a relic slot missing. Starts with a relic, and you owe less", 0.7);
+    HOLLOW("Hollow Deck", "10 cards and a relic slot missing. Starts with a relic, and you owe less", 0.65);
 
     /** How many cards the Hollow Deck lacks. */
     static final int MISSING = 10;
