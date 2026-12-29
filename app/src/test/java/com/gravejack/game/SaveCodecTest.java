@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.gravejack.game.rules.Careless;
+import com.gravejack.game.rules.CharmType;
 import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
 
@@ -22,7 +23,7 @@ public class SaveCodecTest {
     /** Reloads the game after every action. A save written, read and written again must not change. */
     @Test
     public void runsSurviveReloadingAfterEveryAction() {
-        int markets = 0, dusts = 0;
+        int markets = 0, dusts = 0, twists = 0;
         for (int seed = 0; seed < 150; seed++) {
             Careless player = new Careless(seed);
             Game g = start(seed);
@@ -35,8 +36,9 @@ public class SaveCodecTest {
             }
             markets += player.markets;
             dusts += player.dusts;
+            if (g.twist != null) twists++;
         }
-        assertTrue(markets > 300 && dusts > 50);
+        assertTrue(markets > 300 && dusts > 50 && twists > 5);
     }
 
     /** The same seed and the same actions give the same run, whether or not the app was closed on the way. */
@@ -91,7 +93,15 @@ public class SaveCodecTest {
     }
 
     private static Game start(int seed) {
-        return seed % 5 == 0 ? Game.newLesson(seed) : Game.newRun(seed, 1 + seed % 6, DeckType.values()[seed % 4]);
+        if (seed % 5 == 0) return Game.newLesson(seed);
+        Game g = Game.newRun(seed, 1 + seed % 6, DeckType.values()[seed % 4]);
+        if (seed % 7 == 3) { // an endless run about to meet its first twist
+            g.mode = Game.Mode.ENDLESS;
+            g.night = 2;
+            g.watch = Game.STORM;
+            g.locked.add(CharmType.URN);
+        }
+        return g;
     }
 
     private static Game read(String json) {
