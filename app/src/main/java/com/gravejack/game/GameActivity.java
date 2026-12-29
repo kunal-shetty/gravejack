@@ -13,12 +13,14 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.gravejack.game.rules.Achievement;
 import com.gravejack.game.rules.Card;
 import com.gravejack.game.rules.Daily;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandEvaluator;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.ItemType;
+import com.gravejack.game.rules.Progress;
 import com.gravejack.game.rules.ScoreResult;
 import com.gravejack.game.rules.ScoreStep;
 import com.gravejack.game.rules.StormType;
@@ -55,6 +57,8 @@ public class GameActivity extends BaseActivity {
     private HandView hand;
     private boolean busy;
     private boolean tierOpened;
+    /** Achievements from this hand that the player has not been told about. */
+    private final List<Achievement> earned = new ArrayList<>();
     private final Banter banter = new Banter();
     private final Runnable hush = () -> findViewById(R.id.speech).setVisibility(View.INVISIBLE);
     private long saidAt;
@@ -92,6 +96,7 @@ public class GameActivity extends BaseActivity {
         List<Integer> all = new ArrayList<>();
         for (Card c : game.hand) all.add(c.id);
         render(all);
+        announce(store.look(game));
         if (game.screen == Game.Screen.WON) won();
         else handler.postDelayed(() -> say(game.watch != Game.STORM ? Banter.HELLO : rival() == null ? Banter.ANGRY : Banter.hello(rival())), 900);
     }
@@ -123,8 +128,9 @@ public class GameActivity extends BaseActivity {
             v.setAlpha(i == game.moon ? 1 : 0.25f);
             moons.addView(v, new LinearLayout.LayoutParams((int) (24 * dp), (int) (22 * dp)));
         }
-        String rules = game.moonOff() ? "The moon has no effect" : Game.MOONS[game.moon] + ": " + Game.MOON_EFFECTS[game.moon];
+        String rules = game.moonOff() ? "The moon has no effect" : Game.MOONS[game.moon] + ": " + game.moonEffect();
         if (game.watch == Game.STORM) rules += "\n" + (game.calm ? "The Reaper’s rules are off" : reaperRules());
+        if (game.twist != null) rules += "\n" + game.twist.label + ": " + game.twist.text;
         text(R.id.rules, rules);
         text(R.id.play, twoLines("Play hand", game.plays + " left"));
         text(R.id.swap, twoLines("Swap", game.swaps + " left"));
@@ -277,7 +283,9 @@ public class GameActivity extends BaseActivity {
         ScoreResult r = game.play(cards);
         if (game.screen == Game.Screen.WON) game.lesson = -1;
         store.save(game);
-        if (game.screen == Game.Screen.LOST || game.won()) store.finish(game);
+        earned.addAll(store.played(game, r));
+        if (game.screen == Game.Screen.LOST) store.finish(game);
+        else if (game.won()) store.settle(game);
         if (game.won() && game.mode != Game.Mode.PRACTICE) tierOpened = store.recordWin(game.tier);
 
         setBusy(true);
@@ -382,6 +390,8 @@ public class GameActivity extends BaseActivity {
             lost();
         } else {
             render(r.drawn);
+            announce(earned);
+            earned.clear();
             if (game.plays == 1) say(Banter.LAST);
         }
     }
@@ -452,6 +462,7 @@ public class GameActivity extends BaseActivity {
             if (tierOpened) s.text("Tier " + (game.tier + 1) + " unlocked: " + Game.TIERS[game.tier] + ".", R.color.gold, 21);
             effect(Fx.SOUL, TableView.FACE, 220);
         }
+        honours(s);
         int sum = 0;
         for (Game.PayLine p : game.payout()) {
             s.line(p.label, signed(p.coins));
@@ -470,8 +481,14 @@ public class GameActivity extends BaseActivity {
         }), false);
     }
 
+    private void honours(Sheet s) {
+        for (Achievement a : earned) s.text(praise(a) + ".", R.color.gold, 20);
+        earned.clear();
+    }
+
     /** Ends a won run, which clears the save. */
     private void leave() {
+        if (game.screen != Game.Screen.LOST) store.finish(game);
         game.screen = Game.Screen.LOST;
         store.save(game);
         finish();
@@ -495,6 +512,11 @@ public class GameActivity extends BaseActivity {
         Sheet s = new Sheet(this, "Your soul is mine")
                 .text("You reached " + watchName() + " on night " + game.night + " and were " + number(game.goal - game.score) + " souls short.")
                 .text((game.best > 0 ? "Best hand: " + game.bestType.label + ", " + number(game.best) + " souls. " : "") + "Best ever: " + number(store.best()) + ".", R.color.soft, 19);
+        if (game.endless()) {
+            Progress p = store.progress();
+            s.line("Endless record", "Night " + p.endlessNight + ", " + number(p.endlessSouls) + " souls");
+        }
+        honours(s);
         if (game.daily()) dailyEnd(s);
         else show(s.button("Title screen", false, this::finish).button("New run", true, () -> begin(again())), false);
     }
