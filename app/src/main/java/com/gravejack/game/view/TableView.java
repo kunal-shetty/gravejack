@@ -11,11 +11,15 @@ import android.util.AttributeSet;
 import android.view.View;
 
 import com.gravejack.game.R;
+import com.gravejack.game.rules.StormType;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * The Reaper across the table, face to face. What you owe is carved on the headstone to the left and what
  * you have paid on the one to the right. Each lit candle is a play left. His eyes wander until something
- * makes him look straight at the player.
+ * makes him look straight at the player. A named Reaper wears his own robe and mask.
  */
 public class TableView extends View {
     /** The scene in art pixels. */
@@ -27,6 +31,15 @@ public class TableView extends View {
     private static final float[][] GLANCES = {{0, 1}, {-1, 0.5f}, {0, 0}, {0.5f, 1}, {1, 0.4f}, {-0.5f, 1}};
     private static final int BONE = 0xFFEFE6C8, BONE_DARK = 0xFFA8926A, INK = 0xFF0A0712;
 
+    private static final Map<StormType, int[]> ROBES = new EnumMap<>(StormType.class);
+    static {
+        ROBES.put(StormType.COLLECTOR, new int[]{0xFF0D1F16, 0xFF1C3A2A, 0xFF2F5A41, 0xFF47805D});
+        ROBES.put(StormType.TWIN, new int[]{0xFF131834, 0xFF232C58, 0xFF3B4A86, 0xFF5A6CB8});
+        ROBES.put(StormType.TAILOR, new int[]{0xFF260B14, 0xFF4A1828, 0xFF7A2F3F, 0xFFA8495C});
+        ROBES.put(StormType.JUDGE, new int[]{0xFF17161F, 0xFF2A2938, 0xFF4B4A5C, 0xFF6F6E84});
+        ROBES.put(StormType.QUIET, new int[]{0xFF0A1C21, 0xFF143038, 0xFF23505A, 0xFF3F7480});
+    }
+    private static final Map<StormType, Bitmap> NAMED_ROBES = new EnumMap<>(StormType.class);
     private static Bitmap calmRobe, angryRobe, stone;
     private final Paint paint = Pixels.paint(), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect from = new Rect();
@@ -38,6 +51,7 @@ public class TableView extends View {
     private String owed = "", paid = "";
     private int plays;
     private boolean angry;
+    private Bitmap robe, mask;
 
     public TableView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -53,8 +67,11 @@ public class TableView extends View {
         }
     }
 
-    public void show(boolean angry, int plays) {
+    /** Takes the named Reaper who plays this round, or null for Death himself. */
+    public void show(boolean angry, StormType named, int plays) {
         this.angry = angry;
+        robe = named != null ? NAMED_ROBES.computeIfAbsent(named, n -> drawRobe(ROBES.get(n))) : angry ? angryRobe : calmRobe;
+        mask = named == null ? null : Pixels.named(getContext(), "mask_" + named.name());
         this.plays = plays;
         invalidate();
     }
@@ -118,7 +135,7 @@ public class TableView extends View {
         scythe(c);
 
         float bob = !moving ? 0 : laughing ? -4 * (float) Math.abs(Math.sin(now / 75.0)) : Math.round(1.5 * Math.sin(now / 640.0));
-        c.drawBitmap(angry ? angryRobe : calmRobe, CX - calmRobe.getWidth() / 2f, bob, paint);
+        if (robe != null) c.drawBitmap(robe, CX - calmRobe.getWidth() / 2f, bob, paint);
         face(c, now, bob, staring, laughing, moving);
 
         table(c);
@@ -161,6 +178,7 @@ public class TableView extends View {
             rect(c, ex - 2 - big / 2f, ey - 2 - big / 2f, ex + 2 + big / 2f, ey + 2 + big / 2f, core);
         }
         paint.setColor(0xFFFFFFFF);
+        if (mask != null) c.drawBitmap(mask, x, y, paint);
     }
 
     /** A blade that hangs over the paid stone. */
