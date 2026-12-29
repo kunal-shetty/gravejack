@@ -15,6 +15,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -27,8 +28,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.gravejack.game.rules.Achievement;
 import com.gravejack.game.rules.Charm;
 import com.gravejack.game.rules.Daily;
+import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.StormType;
@@ -43,9 +46,10 @@ import com.gravejack.game.view.TableView;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 
-/** Shared pieces of the three screens: edge-to-edge layout, header, relic row, menus and saving. */
+/** Shared pieces of the screens: edge-to-edge layout, header, relic row, menus and saving. */
 abstract class BaseActivity extends Activity {
     private static final float MAX_FONT_SCALE = 1.15f;
     Store store;
@@ -247,7 +251,7 @@ abstract class BaseActivity extends Activity {
     }
 
     String nightName() {
-        return "Night " + game.night + (game.night <= Game.NIGHTS ? " of " + Game.NIGHTS : ", endless") + (game.tier > 1 ? " · Tier " + game.tier : "")
+        return "Night " + game.night + (game.endless() ? ", endless" : " of " + Game.NIGHTS) + (game.tier > 1 ? " · Tier " + game.tier : "")
                 + (game.mode == Game.Mode.DAILY ? " · Daily" : game.mode == Game.Mode.PRACTICE ? " · Practice" : "");
     }
 
@@ -287,9 +291,47 @@ abstract class BaseActivity extends Activity {
         return s;
     }
 
+    /** Shows new achievements at the top of the screen for a few seconds. */
+    void announce(List<Achievement> earned) {
+        if (earned.isEmpty()) return;
+        StringBuilder s = new StringBuilder();
+        for (Achievement a : earned) s.append(s.length() == 0 ? "" : "\n").append(praise(a));
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(19);
+        t.setTextColor(getColor(R.color.gold));
+        t.setGravity(Gravity.CENTER);
+        t.setBackgroundResource(R.drawable.panel);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        p.topMargin = (int) (56 * dp); // below the speech bubble
+        overlay().addView(t, p);
+        t.setTranslationY(-90 * dp);
+        t.animate().translationY(0).setDuration(260);
+        t.postDelayed(() -> t.animate().alpha(0).setDuration(400).withEndAction(() -> overlay().removeView(t)), 3500);
+        overlay().announceForAccessibility(s);
+        sfx.chord(523, 659, 988);
+    }
+
+    static String praise(Achievement a) {
+        return "Achievement: " + a.label + (a.reward() == null ? "" : ". Opens " + a.reward());
+    }
+
+    /** A new run without the relics the player still has to earn. */
+    Game deal(int tier, DeckType deck, Game.Mode mode) {
+        Game g = Game.newRun(Store.freshSeed(), tier, deck, store.progress().locked());
+        g.mode = mode;
+        return g;
+    }
+
+    Game lesson() {
+        Game g = Game.newLesson(Store.freshSeed());
+        g.locked.addAll(store.progress().locked());
+        return g;
+    }
+
     /** Another run of the same kind. A day's deal can only be tried again as practice. */
     Game again() {
-        return game.daily() ? Daily.start(LocalDate.parse(game.date), false) : Game.newRun(Store.freshSeed(), game.tier, game.deckType);
+        return game.daily() ? Daily.start(LocalDate.parse(game.date), false) : deal(game.tier, game.deckType, game.mode);
     }
 
     /** Offers a picture of a daily result to other apps. */
@@ -313,6 +355,7 @@ abstract class BaseActivity extends Activity {
                 .text("The moon moves one step after every play and every swap. A waxing moon gives +20 bones, a full moon ×1.5 curse and a waning moon +2 coins.")
                 .text("Pocket items are used once, during a round. Fusing puts two relics in one slot, once per market. Cursed relics are strong, have a cost and can’t be sold.")
                 .text("The Reaper plays the third round of each night, with rules of his own. From the second night on, one of his five brothers may take the chair. Survive " + Game.NIGHTS + " nights to win.")
+                .text("An endless run has no last night. Every third night brings a twist that lasts until the next one.")
                 .text("Hands", R.color.gold, 24);
         for (HandType h : HandType.values()) {
             int l = game == null ? 1 : game.level(h);
