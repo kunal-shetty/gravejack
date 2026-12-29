@@ -43,7 +43,7 @@ public class IntroView extends View {
         if (h == 0) return;
         int cw = Math.max(24, Math.round(cardWidth())), ch = cw * 34 / 24;
         for (int i = 0; i < faces.length; i++) {
-            CardView v = new CardView(getContext(), new Card(i, 10 + i, 3, Card.Coat.NONE), false);
+            CardView v = new CardView(getContext(), new Card(i, 10 + i, 3, Card.Coat.NONE), null);
             v.layout(0, 0, cw, ch);
             faces[i] = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888);
             v.draw(new Canvas(faces[i]));
