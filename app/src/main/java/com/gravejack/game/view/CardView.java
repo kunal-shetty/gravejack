@@ -17,15 +17,16 @@ public class CardView extends View {
     private static final int INK = 0xFF120C1F;
 
     public final Card card;
-    private final boolean fogged;
+    /** What is wrong with the card this round, or null. */
+    private final String flaw;
     private final Paint paint = Pixels.paint(), text = new Paint();
     private final RectF box = new RectF();
     private final Bitmap suit;
 
-    public CardView(Context context, Card card, boolean fogged) {
+    public CardView(Context context, Card card, String flaw) {
         super(context);
         this.card = card;
-        this.fogged = fogged;
+        this.flaw = flaw;
         suit = Pixels.named(context, "suit_" + card.suit);
         Typeface face = context.getResources().getFont(R.font.jersey);
         text.setTypeface(face);
@@ -37,7 +38,7 @@ public class CardView extends View {
     private void describe() {
         String s = card.rankName() + " of " + Card.SUITS[card.suit];
         if (card.coat != Card.Coat.NONE) s += ", " + card.coat.label;
-        if (fogged) s += ", scores nothing";
+        if (flaw != null) s += ", " + flaw;
         setContentDescription(s);
     }
 
@@ -64,7 +65,7 @@ public class CardView extends View {
             text.setTextSize(7.5f * u);
             c.drawText(card.coat.tag, 1.6f * u, (h - 3.8f) * u, text);
         }
-        if (fogged) fill(c, u, 1, 1, 23, h - 1, 0xA0302A40);
+        if (flaw != null) fill(c, u, 1, 1, 23, h - 1, 0xA0302A40);
     }
 
     private void fill(Canvas c, float u, float l, float t, float r, float b, int color) {
