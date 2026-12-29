@@ -75,7 +75,7 @@ public class HandView extends ViewGroup {
         removeAllViews();
         int n = 0;
         for (Card c : g.hand) {
-            CardView v = new CardView(getContext(), c, g.fogged(c));
+            CardView v = new CardView(getContext(), c, g.fogged(c) ? "scores nothing" : g.bare(c) ? "gives no bones" : null);
             v.setSelected(selected.contains(c.id));
             v.setTranslationY(v.isSelected() ? -14 * dp : 0);
             v.setOnClickListener(x -> toggle(v));
