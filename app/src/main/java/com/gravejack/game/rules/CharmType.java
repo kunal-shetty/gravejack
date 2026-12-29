@@ -72,6 +72,35 @@ public enum CharmType {
     TOOTH("Gold Tooth", 5, "Earn 4 extra coins after each round"),
     BAG("Coffin Case", 6, "+1 hand size"),
     CLOCK("Stopped Clock", 7, "+1 play each round"),
+    SPADE("Gravedigger’s Spade", 5, "+1 curse for every 4 cards left in the deck") {
+        @Override void onHand(Tally t) { if (t.game.draw.size() > 3) t.addCurse(t.game.draw.size() / 4); }
+    },
+    NAIL("Coffin Nail", 5, "+14 curse if all 5 cards score") {
+        @Override void onHand(Tally t) { if (t.type.usesFive()) t.addCurse(14); }
+    },
+    DICE("Knucklebones", 5, "Each scored 6, 7, 8 or 9 gives +20 bones") {
+        @Override void onCard(Card c, Tally t) { if (c.rank > 5 && c.rank < 10) t.addBones(20); }
+    },
+    VEIL("Widow’s Veil", 5, "×1.5 curse if you play no J, Q or K") {
+        @Override void onHand(Tally t) {
+            for (Card c : t.played) if (c.rank > 10 && c.rank < 14) return;
+            t.timesCurse(1.5);
+        }
+    },
+    ROSARY("Black Rosary", 5, "+10 curse the first time you play each hand in a round") {
+        @Override void onHand(Tally t) { if (!t.game.used.contains(t.type)) t.addCurse(10); }
+    },
+    QUILL("Raven Quill", 6, "+4 curse for each level of the hand you play") {
+        @Override void onHand(Tally t) { t.addCurse(4 * t.game.level(t.type)); }
+    },
+    HEARSE("Hearse", 5, "The last scored card scores one more time"),
+    EPITAPH("Epitaph", 6, "×2 curse if you play Two Pair or a Full House") {
+        @Override void onHand(Tally t) { if (t.type == HandType.TWO || t.type == HandType.FULL) t.timesCurse(2); }
+    },
+    URN("Ash Urn", 6, "Gains +4 curse after each round you survive") {
+        @Override void onHand(Tally t) { if (t.charm.growth > 0) t.addCurse(t.charm.growth); }
+    },
+    GLOVES("Pickpocket’s Gloves", 4, "+1 swap each round"),
     XBELL("Cracked Bell", 5, "×3 curse, but one fewer play each round") {
         @Override void onHand(Tally t) { t.timesCurse(3); }
     },
@@ -85,6 +114,12 @@ public enum CharmType {
         @Override void onHand(Tally t) { t.timesCurse(3); }
     },
     XEYE("Glass Eye", 4, "×2 curse, but the moon never helps you") {
+        @Override void onHand(Tally t) { t.timesCurse(2); }
+    },
+    XDEBT("Blood Debt", 6, "×2.5 curse, but you owe 25% more each round") {
+        @Override void onHand(Tally t) { t.timesCurse(2.5); }
+    },
+    XVOW("Vow of Silence", 5, "×2 curse, but interest and unused plays pay nothing") {
         @Override void onHand(Tally t) { t.timesCurse(2); }
     };
 
@@ -108,6 +143,6 @@ public enum CharmType {
 
     /** What the charm gains as it grows, or null if it doesn't. */
     public String growthUnit() {
-        return this == CANDLE ? "curse" : this == YARN ? "bones" : null;
+        return this == CANDLE || this == URN ? "curse" : this == YARN ? "bones" : null;
     }
 }
