@@ -30,11 +30,8 @@ import com.gravejack.game.view.Fx;
 import com.gravejack.game.view.HandView;
 import com.gravejack.game.view.LiveTextView;
 import com.gravejack.game.view.NightView;
-import com.gravejack.game.view.Pixels;
 import com.gravejack.game.view.SoulMeter;
 import com.gravejack.game.view.TableView;
-
-import android.graphics.drawable.BitmapDrawable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -96,7 +93,7 @@ public class GameActivity extends BaseActivity {
         for (Card c : game.hand) all.add(c.id);
         render(all);
         if (game.screen == Game.Screen.WON) won();
-        else handler.postDelayed(() -> say(game.watch == Game.STORM ? Banter.ANGRY : Banter.HELLO), 900);
+        else handler.postDelayed(() -> say(game.watch != Game.STORM ? Banter.HELLO : rival() == null ? Banter.ANGRY : Banter.hello(rival())), 900);
     }
 
     @Override
@@ -109,11 +106,11 @@ public class GameActivity extends BaseActivity {
 
     private void render(List<Integer> fresh) {
         store.save(game);
-        header(Game.WATCHES[game.watch], nightName());
+        header(watchName(), nightName());
         NightView night = findViewById(R.id.night);
         night.setReaper(game.watch == Game.STORM);
         night.setMoon(game.moon);
-        table().show(game.watch == Game.STORM, game.plays);
+        table().show(game.watch == Game.STORM, rival(), game.plays);
         ((DeckView) findViewById(R.id.deck)).show(game.draw);
         showScore(game.score);
         charmRow(this::inspect);
@@ -122,10 +119,7 @@ public class GameActivity extends BaseActivity {
         LinearLayout moons = findViewById(R.id.moons);
         moons.removeAllViews();
         for (int i = 0; i < 4; i++) {
-            ImageView v = new ImageView(this);
-            BitmapDrawable d = new BitmapDrawable(getResources(), Pixels.named(this, "moon_" + i));
-            d.setFilterBitmap(false);
-            v.setImageDrawable(d);
+            ImageView v = picture("moon_" + i);
             v.setAlpha(i == game.moon ? 1 : 0.25f);
             moons.addView(v, new LinearLayout.LayoutParams((int) (24 * dp), (int) (22 * dp)));
         }
@@ -140,13 +134,19 @@ public class GameActivity extends BaseActivity {
         preview();
     }
 
+    /** The named Reaper across the table, or null. */
+    private StormType rival() {
+        return game.watch == Game.STORM ? game.reaper() : null;
+    }
+
     private TableView table() {
         return findViewById(R.id.table);
     }
 
     private void showScore(long score) {
-        table().showSouls(number(game.goal), number(score));
-        ((SoulMeter) findViewById(R.id.progress)).setPaid((float) ((double) score / game.goal));
+        boolean hidden = game.goalHidden();
+        table().showSouls(hidden ? "?" : number(game.goal), number(score));
+        ((SoulMeter) findViewById(R.id.progress)).setPaid(hidden ? 0 : (float) ((double) score / game.goal));
     }
 
     private void pocket(int id, int slot) {
@@ -222,11 +222,11 @@ public class GameActivity extends BaseActivity {
         } else {
             HandType t = HandEvaluator.evaluate(cards).type;
             boolean dead = game.storm(StormType.RESTLESS) && game.used.contains(t);
-            text(R.id.handName, twoLines(t.label, dead ? "Already used, earns 0" : "Level " + game.level(t) + (ready.isEmpty() ? "" : ", " + ready)));
+            text(R.id.handName, twoLines(t.label, dead ? "Already used, earns 0" : !game.canPlay(cards.size()) ? "The Judge wants " + Game.JUDGE_MIN + " cards" : "Level " + game.level(t) + (ready.isEmpty() ? "" : ", " + ready)));
             totals(dead ? 0 : game.baseBones(t), dead ? 0 : game.baseCurse(t));
         }
         boolean wait = game.lesson >= 0 && game.lesson < LESSON.length - 1;
-        enable(findViewById(R.id.play), !busy && !cards.isEmpty() && (!wait || game.lesson == PLAY));
+        enable(findViewById(R.id.play), !busy && game.canPlay(cards.size()) && (!wait || game.lesson == PLAY));
         enable(findViewById(R.id.swap), !busy && !cards.isEmpty() && game.swaps > 0 && (!wait || game.lesson == SWAP));
         enable(findViewById(R.id.sort), !busy);
     }
@@ -268,7 +268,7 @@ public class GameActivity extends BaseActivity {
 
     private void play() {
         List<Card> cards = hand.chosen(game);
-        if (busy || cards.isEmpty()) return;
+        if (busy || !game.canPlay(cards.size())) return;
         HandType type = HandEvaluator.evaluate(cards).type;
         int bones = game.baseBones(type), curse = game.baseCurse(type);
         long before = game.score;
@@ -281,7 +281,7 @@ public class GameActivity extends BaseActivity {
         if (game.won() && game.mode != Game.Mode.PRACTICE) tierOpened = store.recordWin(game.tier);
 
         setBusy(true);
-        say(Banter.PLAY);
+        say(rival() == null ? Banter.PLAY : Banter.play(rival()));
         table().stare(20000);
         for (int i = 0; i < hand.getChildCount(); i++) {
             CardView v = (CardView) hand.getChildAt(i);
@@ -493,7 +493,7 @@ public class GameActivity extends BaseActivity {
 
     private void lost() {
         Sheet s = new Sheet(this, "Your soul is mine")
-                .text("You reached " + Game.WATCHES[game.watch] + " on night " + game.night + " and were " + number(game.goal - game.score) + " souls short.")
+                .text("You reached " + watchName() + " on night " + game.night + " and were " + number(game.goal - game.score) + " souls short.")
                 .text((game.best > 0 ? "Best hand: " + game.bestType.label + ", " + number(game.best) + " souls. " : "") + "Best ever: " + number(store.best()) + ".", R.color.soft, 19);
         if (game.daily()) dailyEnd(s);
         else show(s.button("Title screen", false, this::finish).button("New run", true, () -> begin(again())), false);
