@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
 
+import com.gravejack.game.rules.Achievement;
 import com.gravejack.game.rules.Card;
 import com.gravejack.game.rules.Charm;
 import com.gravejack.game.rules.CharmType;
@@ -26,7 +27,9 @@ import com.gravejack.game.rules.DeckType;
 import com.gravejack.game.rules.Game;
 import com.gravejack.game.rules.HandType;
 import com.gravejack.game.rules.ItemType;
+import com.gravejack.game.rules.Progress;
 import com.gravejack.game.rules.StormType;
+import com.gravejack.game.rules.TwistType;
 import com.gravejack.game.view.HandView;
 import com.gravejack.game.view.ShareCard;
 
@@ -215,6 +218,7 @@ public class ScreensTest {
         t.findViewById(R.id.fresh).performClick();
         shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "26-decks");
         tap(ShadowDialog.getLatestDialog(), DeckType.STANDARD.label + "\n" + DeckType.STANDARD.text);
+        idle(700);
         shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "16-tiers");
         assertEquals(3, store.unlocked());
     }
@@ -308,6 +312,122 @@ public class ScreensTest {
         }
     }
 
+    /** Every page of the collection, on a phone that has seen some of it and one that has seen nothing. */
+    @Test
+    public void collection() throws Exception {
+        pages("29-book-new");
+        fillBook();
+        pages("30-book");
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi")
+    public void smallPhoneBookAndTitle() throws Exception {
+        fillBook();
+        store.recordWin(1);
+        store.start(Game.newRun(2));
+        TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        idle(1500);
+        shot(t.getWindow().getDecorView(), "31-title-small");
+        press(t, R.id.fresh);
+        idle(700);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "31-decks-small");
+        pages("31-book-small");
+    }
+
+    private void pages(String name) throws Exception {
+        BookActivity b = Robolectric.setupActivity(BookActivity.class);
+        for (int i = 0; i < BookActivity.TABS.length; i++) {
+            find((ViewGroup) b.getWindow().getDecorView(), BookActivity.TABS[i]).performClick();
+            idle(1500);
+            shot(b.getWindow().getDecorView(), name + "-" + i);
+        }
+        find((ViewGroup) b.getWindow().getDecorView(), "Back").performClick();
+        assertTrue(b.isFinishing());
+    }
+
+    /** Plays through the store the way the screens do. */
+    private void fillBook() {
+        for (int seed = 0; seed < 6; seed++) {
+            Game g = loaded();
+            g.usedItems.add(ItemType.CALM);
+            if (seed == 0) g.night = Game.NIGHTS;
+            if (seed == 1) g.mode = Game.Mode.ENDLESS;
+            g.storms.clear();
+            g.storms.add(StormType.values()[StormType.COLLECTOR.ordinal() + seed % 3]);
+            store.start(g);
+            store.look(g);
+            g.goal = seed < 2 ? 0 : Long.MAX_VALUE / 200;
+            g.plays = 1;
+            store.played(g, g.play(new java.util.ArrayList<>(g.hand.subList(0, 3))));
+            g.openShop();
+            store.look(g);
+        }
+    }
+
+    /** Locked decks say how to open them, and an endless run shows its twist and its record. */
+    @Test
+    public void endlessAfterFirstWin() throws Exception {
+        store.start(Game.newRun(2));
+        TitleActivity t = Robolectric.setupActivity(TitleActivity.class);
+        press(t, R.id.fresh);
+        String locked = DeckType.PAUPER.label + "\nLocked. Win a run to open it";
+        assertTrue("not before a win", !find((ViewGroup) ShadowDialog.getLatestDialog().getWindow().getDecorView(), locked).isEnabled());
+        idle(700);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "32-decks-locked");
+
+        store.recordWin(1);
+        t = Robolectric.setupActivity(TitleActivity.class);
+        press(t, R.id.fresh);
+        tap(ShadowDialog.getLatestDialog(), DeckType.PAUPER.label + "\n" + DeckType.PAUPER.text);
+        tap(ShadowDialog.getLatestDialog(), "Endless\nTier 1 with no last night. How far can you get?");
+        tap(ShadowDialog.getLatestDialog(), "Start over");
+        Game g = store.load();
+        assertEquals(Game.Mode.ENDLESS, g.mode);
+        assertTrue("relics still to earn stay out", g.locked.contains(CharmType.URN));
+
+        store.flag("market-seen", true);
+        g.night = 5;
+        g.watch = Game.STORM;
+        g.goal = 0;
+        g.play(new java.util.ArrayList<>(g.hand.subList(0, 3)));
+        g.openShop();
+        assertEquals(6, g.night);
+        store.save(g);
+        MarketActivity m = Robolectric.setupActivity(MarketActivity.class);
+        idle(700);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "33-twist");
+        tap(ShadowDialog.getLatestDialog(), "So be it");
+        idle(5000);
+        shot(m.getWindow().getDecorView(), "34-endless-market");
+        press(m, R.id.start);
+
+        GameActivity a = Robolectric.setupActivity(GameActivity.class);
+        a.game.twist = TwistType.MOON;
+        a.game.plays = 2;
+        idle(1500);
+        a.game.night = 8; // reached night 8
+        hand(a).getChildAt(0).performClick();
+        press(a, R.id.play);
+        ViewGroup over = a.findViewById(R.id.overlay);
+        for (int i = 0; i < 60 && !says(over, "Achievement: " + Achievement.NIGHTS.label); i++) idle(100);
+        assertTrue("the banner shows", says(over, "Achievement: " + Achievement.NIGHTS.label));
+        idle(300);
+        shot(a.getWindow().getDecorView(), "35-achievement");
+        assertTrue(store.progress().earned.contains(Achievement.NIGHTS));
+        idle(6000);
+        hand(a).getChildAt(0).performClick();
+        a.game.goal = Long.MAX_VALUE / 200;
+        press(a, R.id.play);
+        idle(12000);
+        shot(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "36-endless-lost");
+        Progress p = store.progress();
+        assertEquals(8, p.endlessNight);
+        assertEquals("the run it replaced, then this one", 2, p.history.size());
+        assertTrue(p.history.get(0).kind, p.history.get(0).kind.startsWith("Endless, "));
+        assertTrue(p.history.get(1).end, p.history.get(1).end.startsWith("Gave up"));
+    }
+
     @Test
     public void shareCards() throws Exception {
         android.content.Context c = RuntimeEnvironment.getApplication();
@@ -350,6 +470,12 @@ public class ScreensTest {
         Button b = find((ViewGroup) d.getWindow().getDecorView(), label);
         assertNotNull(label, b);
         b.performClick();
+    }
+
+    private static boolean says(ViewGroup g, String text) {
+        for (int i = 0; i < g.getChildCount(); i++)
+            if (g.getChildAt(i) instanceof TextView && ((TextView) g.getChildAt(i)).getText().toString().equals(text)) return true;
+        return false;
     }
 
     private static Button find(ViewGroup g, String label) {
